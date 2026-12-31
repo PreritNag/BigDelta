@@ -1,0 +1,56 @@
+import {labels,type Workspace,type Finding} from "../model";
+import {equivalent,readiness} from "../analysis";
+const stamp=(n:number)=>new Date(n).toLocaleString("en-GB",{timeZone:"Asia/Kolkata"})+" IST";
+export function executive(w:Workspace){
+ const findings=w.summary?.findings||[],score=readiness(findings,w.items);
+ const changed=findings.filter(f=>f.status==="Verified"&&(!f.original||!equivalent(f.field,f.original,f.effective)||f.kind==="Outdated company draft"));
+ const priority=["Critical","High","Unknown","Medium","Low"];
+ const actions=findings.flatMap(f=>{
+ const item=w.items.find(i=>i.field===f.field);
+ if(f.status==="Verified"&&item?.done&&equivalent(f.field,item.value,f.effective))return [];
+ const action=f.status!=="Verified"?"Confirm source evidence":!item?.value?"Prepare entry":equivalent(f.field,item.value,f.effective)?"Complete reopened work":"Update company entry";
+ return [{...f,action}]
+ }).sort((a,b)=>priority.indexOf(a.severity)-priority.indexOf(b.severity));
+ const docs=w.docs.filter(d=>!w.summary?.documents||w.summary.documents.includes(d.id)).sort((a,b)=>Number(a.version.match(/\d+/)?.[0]||0)-Number(b.version.match(/\d+/)?.[0]||0));
+ const versions=new Set(findings.filter(f=>f.status==="Verified").flatMap(f=>f.history.map(h=>h.document)));
+ return {score,actions,changed,docs,latest:docs.filter(d=>versions.has(d.id)).at(-1),amendments:docs.filter(d=>/amendment|corrigendum/i.test(d.version)),teams:[...new Set(actions.map(f=>f.owner))],pending:w.proposals.filter(p=>p.status==="pending").length}
+}
+export function Brief({w}:{w:Workspace}){
+ const {score,actions,changed,docs,latest,amendments,teams,pending}=executive(w)
+ return <div className="brief">
+ <p><b>{w.snapshot?.profile.name||w.profile.name||"Company review"}</b> · {docs.length} documents · {amendments.length} amendments · {changed.length} verified differences · {pending} pending decisions</p>
+ <p>Latest version supporting a verified term · {latest?.version||"None"}. {score.blockers} open requirements, including {actions.filter(a=>a.severity==="Critical").length} critical at investigation. {teams.join(" · ")}</p>
+ {actions.slice(0,3).map(a=><p key={a.field}><strong>{a.owner}</strong> · {a.action} for {labels[a.field].toLowerCase()}. {a.impact}</p>)}
+ <small>{w.demo?"Closed historical tender. Only the selected packet was assessed.":"Coverage is limited to the documents and terms shown. Confirm the issuer’s full notice before submission."} {w.summary?.missing.join(" · ")}</small>
+ </div>
+}
+export function Evidence({w,f}:{w:Workspace;f:Finding}){
+ return <><p><b>{f.severity} risk at investigation</b> · {f.rationale}</p><p>{f.financialImpact} {f.complianceImpact} {f.urgency}</p>
+ {f.previousValue&&<small>Previous effective value · {f.previousValue}</small>}
+ <div className="citationGrid">{f.history.map(h=>{
+ const doc=w.docs.find(d=>d.id===h.document)
+ return <div key={h.id} className="excerpt">
+ <small>{h.rank===0?"Original terms":h.rank<(f.history.at(-1)?.rank||0)?"Earlier terms":"Latest recorded terms"} · {h.method} · {h.status}</small>
+ <a href={"/api/documents/"+h.document+"#page="+h.page} target="_blank" rel="noreferrer">{h.version} · p. {h.page} {h.clause} ↗</a>
+ <blockquote>{h.excerpt}</blockquote>
+ {doc&&<small>{doc.authority} · {doc.published||"Issue date unknown"}<br/>Recorded {stamp(doc.retrieved)}</small>}
+ {h.source.startsWith("https://")&&<a href={h.source} target="_blank" rel="noreferrer">{new URL(h.source).hostname} ↗</a>}
+ </div>})}</div></>
+}
+export function Inspector({w}:{w:Workspace}){
+ const x=w.executions,summary=w.summary;
+ return <section>
+ <div className="sectionHead"><h2>Integration activity</h2><span className="mode">{w.selected?.mode||"No run"}</span></div>
+ <div className="pad"><b>{w.tender||w.title}</b><p>{w.events.find(e=>e.title==="Plan created")?.detail||"Run an investigation to record an objective."}</p>
+ <p>{w.phases.map(p=>p.stage).join(" → ")}</p>
+ <div className="traceStats"><div><small>Reserved ceiling</small><strong>{x.reduce((n,c)=>n+c.reserved,0)} credits</strong></div><div><small>Reported charge</small><strong>{!x.some(c=>c.reserved)?"No calls":x.some(c=>c.reserved&&c.reported===null)?"Unknown":x.reduce((n,c)=>n+(c.reported||0),0)}</strong></div><div><small>Reserve floor</small><strong>250 credits</strong></div></div>
+ <p>Remote balance unverified. Failed calls retain their reservation until reconciliation.</p>
+ {!x.length&&<p className="notice">No Produck requests recorded for this investigation.</p>}
+ {x.map(c=><details className="event" key={c.id} open>
+ <summary>{c.transport} · {c.service} / {c.operation} · {c.status}</summary>
+ <p>{stamp(c.started)} · {c.ms===null?"No timing":c.ms+" ms"} · {c.request} · {c.sources??"—"} eligible links</p>
+ <small>Reserved {c.reserved} · Reported {c.reported??"Unknown"} · Estimate {c.estimate??"Unknown"} · Provider ID {c.remote||"Unavailable"}</small></details>)}
+ <h2>Selection and recovery</h2>
+ {w.events.filter(e=>/plan|select|discover|route|provider|fallback|alternative|matched|unavailable|schema|cache|incomplete/i.test(e.title)).map(e=><p key={e.id}><b>{e.title}</b> · {e.detail}</p>)}
+ {summary&&<p>{executive(w).docs.length} documents in the run · {summary.duration} ms elapsed</p>}</div></section>
+}

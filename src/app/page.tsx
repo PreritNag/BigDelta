@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, type FormEvent } from "react";
+import {Brief,Inspector,Evidence} from "./review";
 import dynamic from "next/dynamic";
 import { Dialog } from "radix-ui";
 import {
@@ -56,6 +57,7 @@ const nav = [
   ["Checklist", ListChecks],
   ["Documents", Files],
   ["Activity", History],
+  ["Integrations",Activity],
 ] as const;
 const icons = {
   scope: Boxes,
@@ -173,8 +175,9 @@ export default function Page() {
       lock(false);
     }
   }
+  const [notes,note]=useState(""),[rationale,reason]=useState("");
   const open = (f: Finding) => {
-    select(f.field);
+    note("");reason("");select(f.field);
     show("Evidence");
   };
   const findings = w?.summary?.findings || [],
@@ -224,7 +227,7 @@ export default function Page() {
   }
   function decide(choice: string) {
     act(async () => {
-      await api("changes/" + proposal?.id + "/" + choice, { project: pid });
+      await api("changes/" + proposal?.id + "/" + choice, { project: pid,notes,rationale });
       await load(pid);
       notify(
         choice === "approve"
@@ -237,18 +240,17 @@ export default function Page() {
     e.preventDefault();
     const fd = new FormData(e.currentTarget),
       data = Object.fromEntries(fd);
-    const file = fd.get("pdf") as File | null;
+    const files=fd.getAll("pdf").filter((file):file is File=>file instanceof File&&file.size>0);
     act(async () => {
       let id = pid;
       if (modal === "New tender") {
-        if (!data.tender && !data.url && !file?.size)
-          throw Error("Add a tender ID, an official URL or a PDF.");
+        if(!String(data.title||"").trim())throw Error("Enter a project name or tender title.");
         id = (
           await api<{ id: string }>("projects", {
             title: data.title,
             tender: data.tender,
             url: data.url,
-            profile: { name: data.name },
+            profile: { name: data.name,department:data.department },
             checklist: Object.fromEntries(
               fields.filter((k) => data[k]).map((k) => [k, data[k]]),
             ),
@@ -259,9 +261,11 @@ export default function Page() {
         view(false);
         search("");
       }
-      if (file?.size) {
+      let feedback="";for(const file of files){
         try {
-          await api("projects/" + id + "/documents", file);
+          if(file.size>25*1024*1024)throw Error("Choose a PDF under 25 MB.");
+          const saved=await api<{quality:string}>("projects/" + id + "/documents", file);
+          if(saved.quality!=="Extracted")feedback="Some pages are unreadable. Attach an unlocked, text-readable copy.";
         } catch (e) {
           await load(id);
           show("Upload PDF");
@@ -282,7 +286,7 @@ export default function Page() {
           "PUT",
         );
       await load(id);
-      notify("Saved to workspace");
+      notify(feedback||(files.length?files.length+" PDF uploads processed. Matching copies are reused.":"Saved to workspace"));
     });
   }
   function demo() {
@@ -300,7 +304,7 @@ export default function Page() {
     <label>
       PDF document · up to 25 MB
       <input
-        type="file"
+        type="file" multiple
         accept="application/pdf"
         name="pdf"
         required={modal === "Upload PDF"}
@@ -608,7 +612,7 @@ export default function Page() {
                       {pending.length > 0 ? (
                         <Button
                           onClick={() => {
-                            select(pending[0].field);
+                            note("");reason("");select(pending[0].field);
                             show("Evidence");
                           }}
                         >
@@ -623,6 +627,7 @@ export default function Page() {
                       )}
                     </div>
                   )}
+                  {w.summary&&<details className="briefPanel"><summary>Executive summary · {w.demo?"Closed historical tender":w.selected?.mode}</summary><Brief w={w}/></details>}
                   <section>
                     <div className="sectionHead">
                       <h2>
@@ -831,6 +836,8 @@ export default function Page() {
                         View public quickstart <ArrowUpRight />
                       </a>
                     </details>
+                    {active&&<Button disabled={busy} onClick={()=>act(async()=>{await api("runs/"+rid+"/cancel",{});await load(pid)})}>Cancel investigation</Button>}
+                    {run?.status==="cancelled"&&<p role="status">Investigation cancelled. Start a new investigation when ready.</p>}
                     {w.events.map((e) => (
                       <details key={e.id} className="event" open>
                         <summary>
@@ -958,6 +965,7 @@ export default function Page() {
                   ))}
                 </section>
               )}
+              {tab===5&&<Inspector w={w}/>}
               {tab === 4 && (
                 <section>
                   <div className="sectionHead">
@@ -979,11 +987,15 @@ export default function Page() {
                           {a.prior} → {a.proposed}
                         </p>
                         <small>
-                          {a.actor} · {date(a.at!)}
+                          {a.rationale} {a.notes} · {a.actor} · {date(a.at!)}
                         </small>
                       </div>
                     </div>
                   ))}
+                  <div className="sectionHead">
+                    <h2>Checklist revisions</h2></div>
+                  <details className="pad"><summary>Review recent edits ({w.revisions.length})</summary>
+                  {w.revisions.map(r=><p key={r.field+r.revision}>{labels[r.field]} · v{r.revision} · {r.value||"Blank"} · {r.done?"Complete":"Open"} · {date(r.at)}</p>)}</details>
                   <div className="sectionHead">
                     <h2>Recent investigations</h2>
                   </div>
@@ -1019,7 +1031,7 @@ export default function Page() {
       >
         <Dialog.Portal>
           <Dialog.Overlay className="overlay" />
-          <Dialog.Content aria-describedby={undefined} className="dialog">
+          <Dialog.Content aria-describedby={undefined} className={modal==="Evidence"?"dialog wide":"dialog"}>
             <div className="sectionHead">
               <Dialog.Title>{modal}</Dialog.Title>
               <Dialog.Close aria-label="Close">
@@ -1053,34 +1065,16 @@ export default function Page() {
                   <p>
                     <b>{finding.action}</b> · {item?.status || "Review"}
                   </p>
-                  {finding.history.map((h) => (
-                    <div key={h.id} className="excerpt">
-                      <a
-                        href={
-                          "/api/documents/" + h.document + "#page=" + h.page
-                        }
-                        target="_blank"
-                      >
-                        {h.version} · p. {h.page} {h.clause}
-                        <ArrowUpRight />
-                      </a>
-                      <small>
-                        {h.rank === 0
-                          ? "Original terms"
-                          : h.rank < (finding.history.at(-1)?.rank || 0)
-                            ? "Superseded"
-                            : "Latest terms"}{" "}
-                        · {h.method} · {h.status}
-                      </small>
-                      <blockquote>{h.excerpt}</blockquote>
-                    </div>
-                  ))}
+                  {w&&<Evidence w={w} f={finding}/>}
                   {proposal?.status === "pending" && !old ? (
                     <div className="decision">
                       <p>
                         Approval updates the checklist and reopens the{" "}
                         {finding.owner} task.
                       </p>
+                      <p><b>Preview</b> · {proposal.prior} → {proposal.proposed} · Work will be marked incomplete.</p>
+                      <label>Decision rationale<input value={rationale} onChange={e=>reason(e.target.value)} maxLength={500}/></label>
+                      <label>Reviewer notes<textarea value={notes} onChange={e=>note(e.target.value)} maxLength={1500}/></label>
                       <div className="actions">
                         <Button
                           disabled={busy}
@@ -1109,6 +1103,7 @@ export default function Page() {
               )}
               {modal === "Readiness" && (
                 <>
+                  <p className="line">Pending approvals · {pending.length}</p>
                   {Object.entries(score).map(([k, v]) => (
                     <p className="line" key={k}>
                       {k}
@@ -1125,6 +1120,7 @@ export default function Page() {
               )}
               {modal === "Export" && (
                 <div className="actions">
+                  {w?.summary&&<a className="btn" href={"/report?project="+pid+"&run="+rid} target="_blank" rel="noreferrer"><FileText/>Print report</a>}
                   {["csv", "json"].map((format) => (
                     <a
                       className="btn"
@@ -1169,7 +1165,10 @@ export default function Page() {
                     <>
                       <label>
                         Project name
-                        <input name="title" required maxLength={120} />
+                        <input name="title" placeholder="Project name or tender title" required maxLength={120} />
+                      </label>
+                      <label>
+                        Issuing department<input name="department" maxLength={150}/>
                       </label>
                       <label>
                         Tender ID

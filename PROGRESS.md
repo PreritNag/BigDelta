@@ -68,3 +68,7 @@ See REQUIREMENTS_TRACEABILITY.md for the initial matrix. Patched dependency audi
 ## Investigation and document phase
 
 23/23 Vitest, lint and type checks passed. Isolated MEA run took 992 ms, two pending corrections and zero network requests. The ICAR case matched eight annotated page values and correctly retained review status. The first evaluation exposed EMD instructions being treated as a second amount. The parser now separates these clauses. Migration and review tests preserve original checklist snapshots, revisions and notes.
+
+## Review experience phase
+
+Production build and isolated Playwright passed with the new inspector, graph filters, reviewer notes, mobile Activity navigation, CSRF rejection and selected-run print page. The rehearsal produced a local PDF. Browser locators now distinguish a displayed warning from the same text in the summary and select the specific requirement node.

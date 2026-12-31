@@ -55,6 +55,9 @@ const click = (name) =>
 const fill = (name, v) =>
   page.getByLabel(name, { exact: true }).first().fill(v);
 try {
+  assert.equal((await page.request.get(origin+"/api/health")).status(),200);
+  assert.equal((await page.request.post(origin+"/api/projects",{data:{title:"Bad"}})).status(),403);
+  assert.equal((await page.request.post(origin+"/api/projects",{headers:{origin:"https://example.org","x-biddelta":"1"},data:{title:"Foreign"}})).status(),403);
   await page.goto(origin);
   await click("New tender");
   await fill("Project name", "Unseen procurement");
@@ -72,7 +75,7 @@ try {
     await catalog.getByText(provider,{exact:true}).waitFor();
   }
   await click("View bid review");
-  await page.getByText(/No matching documents/).waitFor();
+  await page.locator(".warning").filter({hasText:/No matching documents/}).waitFor();
   console.log("Unseen tender returned partial without borrowing demo evidence");
   const res = await page.request.post(origin + "/api/projects", {
     headers: { "x-biddelta": "1" },
@@ -102,6 +105,11 @@ try {
   await page.screenshot({ path: "data/dashboard.png", fullPage: true });
   await click("Impact graph");
   await page.locator(".react-flow__node").first().waitFor();
+  await page.getByLabel("Department",{exact:true}).selectOption("Engineering");
+  await page.getByLabel("Severity",{exact:true}).selectOption("High");
+  await page.getByLabel("Changed only").check();
+  await page.getByTestId("rf__node-scope").waitFor();
+  assert.equal(await page.locator(".react-flow__node").filter({hasText:"Finance"}).count(),0);
   await page
     .locator(".react-flow__node")
     .filter({ hasText: "Technical scope" })
@@ -115,6 +123,8 @@ try {
     .getByText(/Implementation of 12 additional/)
     .first()
     .waitFor();
+  await fill("Decision rationale","Matched the amended clause");
+  await fill("Reviewer notes","Check staffing");
   await click("Approve correction");
   await page
     .getByText(/Checklist updated/)
@@ -130,7 +140,16 @@ try {
   assert.ok(
     csv.includes("Reopened") && csv.includes("12 additional use cases"),
   );
+  const url=await page.getByText("Print report",{exact:true}).getAttribute("href");
+  const report=await b.newPage();
+  await report.goto(origin+url);
+  await report.getByRole("heading",{name:"Executive summary"}).waitFor();
+  assert.match(await report.locator(".report").innerText(),/Matched the amended clause/);
+  await report.pdf({path:"data/rehearsal.pdf",format:"A4"});
+  await report.close();
   await click("Close");
+  await click("Integrations");
+  await page.getByText(/No Produck requests recorded/).waitFor();
   await page.locator(".nav").filter({ hasText: "Bid review" }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: "data/mobile.png", fullPage: true });
@@ -139,6 +158,8 @@ try {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   );
+  await click("Navigation");await click("Activity");
+  await page.getByText(/Check staffing/).waitFor();
   assert.deepEqual(errors, []);
   console.log(
     "SSE, amendment recovery, graph, evidence, approval, reload, task, CSV and mobile width passed",
