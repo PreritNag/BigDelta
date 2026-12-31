@@ -1,5 +1,7 @@
+import {program} from "./integrations/produck/program";
 import { z } from "zod";
-import { ProduckClient } from "./integrations/produck/client";
+import {rest,Hosted,type Operation} from "./integrations/produck/transport";
+import {reliability,reserve} from "./integrations/produck/ledger";
 import {
   candidateNames,
   publishedCatalog,
@@ -32,6 +34,8 @@ const bindings = z.object({
       task: z.enum(["search", "links"]),
       input: z.string().regex(/^\w+$/),
       argsKey: argsKey.optional(),
+      estimate:z.number().nonnegative().optional(),
+      output:z.string().regex(/^\w+$/).optional(),
       schemaHash: z.string().regex(/^[a-f0-9]{64}$/),
     }),
   ),
@@ -55,24 +59,10 @@ export function enabled() {
     cap() > 0
   );
 }
-export async function charge(key: string) {
-  const cost = cap(),
-    total = Number(process.env.PRODUCK_CONFIRMED_BALANCE);
-  check(
-    Number.isSafeInteger(total) &&
-      total <= 500 &&
-      Number.isSafeInteger(cost) &&
-      cost > 0,
-    "Credit ceiling unconfirmed",
-  );
-  const r = await write(
-    sql`insert or ignore into spend select ${key},${cost},${Date.now()} where (select coalesce(sum(amount),0) from spend)+${cost}<=${total - 250}`,
-  );
-  check(r.rowsAffected === 1, "Reserve reached or request already attempted");
-}
+export function charge(key:string){return reserve({run:key,service:"Produck",request:"services",fingerprint:key,transport:"REST",operation:"services"})}
 const inflight = new Map<string, Promise<unknown>>();
 export async function request(...args: Parameters<typeof send>) {
-  const key = digest(json(args.slice(1, 3)));
+  const key = digest(json([process.env.PRODUCK_API_KEY,...args.slice(1, 3)]));
   const pending = inflight.get(key);
   if (pending) {
     await args[4]("Duplicate request suppressed");
@@ -88,48 +78,36 @@ export async function request(...args: Parameters<typeof send>) {
 }
 async function send(
   run: string,
-  op: "services" | "search" | "route" | "call",
+  op: Operation,
   payload: Record<string, unknown>,
   tick: () => void,
   log: Log,
+  service="Produck",signal?:AbortSignal,estimate?:number
 ) {
   const key = digest(json([process.env.PRODUCK_API_KEY, op, payload]));
   const [hit] = await rows<{ value: string }>(
-    sql`select value from cache where key=${key} and created>${Date.now() - (op === "call" ? 3600000 : 86400000)}`,
+    sql`select value from cache where key=${key} and created>${Date.now() - (op === "call" || op==="execute" ? 3600000 : 86400000)}`,
   );
-  if (hit) {
+  const transport=process.env.PRODUCK_TRANSPORT==="MCP"?"MCP":"REST";
+ const entry={run,service,operation:op,transport,fingerprint:key,request:op==="route"?String(payload.id):op==="call"?String(payload.route_id)+" · "+Object.keys(payload).join(", "):Object.keys(payload).join(", ")||"catalog",estimate};
+ if(hit){
+    await reserve(entry,true);
     await log("Cached " + op, "No network request");
     return JSON.parse(hit.value) as unknown;
   }
-  tick();
-  const client = new ProduckClient({
-    apiKey: process.env.PRODUCK_API_KEY || "",
-    authorize: () => charge(run + key),
-  });
-  const start = Date.now();
-  await log("Produck · " + op, "Attempt 1");
-  const response = await (op === "services"
-    ? client.getServices()
-    : op === "route"
-      ? client.getRoute(String(payload.id))
-      : op === "search"
-        ? client.search(payload)
-        : client.call(payload));
-  if (
-    !response ||
-    typeof response !== "object" ||
-    ("error" in response && response.error) ||
-    ("success" in response && response.success === false)
-  )
-    throw new Problem(
-      "Provider returned an error. Check Connections and route access.",
-    );
-  if (
-    "runId" in response &&
-    typeof response.runId === "string" &&
-    /^[a-f0-9-]{36}$/i.test(response.runId)
-  )
-    await log("Produck run", response.runId);
+  const start=Date.now();
+  await log("Produck · "+op,transport+" · "+service);
+  signal?.throwIfAborted();
+  let response:unknown;
+  if(transport==="MCP"){
+    const reviewed=op==="execute"||op==="search/code"?payload:JSON.parse(process.env.PRODUCK_MCP_PROGRAMS||"{}")[digest(json([op,payload]))];
+    check(reviewed,"No reviewed MCP mapping for this operation");program(reviewed);
+    const client=new Hosted(run,signal,tick,service);
+    try{await client.open();response=await client.invoke(op==="call"||op==="execute"?"execute":"search/code",reviewed)}finally{await client.close()}
+  }else{
+   tick();
+   response=await rest(entry,signal).invoke(op,payload);
+  }
   const serialized = json(response);
   check(serialized.length < 4000000, "Oversize provider response");
   const clean = json(response, (k, v) =>
@@ -185,11 +163,12 @@ export async function discover(
   url: string,
   tick: () => void,
   log: Log,
-) {
+  exclude="",signal?:AbortSignal,
+):Promise<string[]> {
   const cfg = config();
   check(cfg && enabled(), "Reviewed Produck bindings required");
   const task = url ? "links" : "search";
-  const eligible = cfg.routes.filter((r) => r.task === task);
+  const eligible = cfg.routes.filter((r) => r.task === task && r.service!==exclude);
   const allowed = [
     ...new Set(eligible.flatMap((r) => providers.get(r.service) ?? [])),
   ];
@@ -202,14 +181,22 @@ export async function discover(
     allowed.length === 1
       ? allowed
       : rankedProviders(
-          await request(run, "search", { query: goal }, tick, log),
+          await request(run, "search", { query: goal }, tick, log, "Produck",signal),
         );
+  const score=new Map<string,number>();
+  for(const r of eligible){
+   const stats=await reliability(r.service);
+   const provider=providers.get(r.service)!;
+   score.set(provider,ranking.indexOf(provider)+stats.fails*2-Math.min(2,stats.useful)*0.25+(r.estimate??cap())/cap());
+  }
+  await log("Selection policy","Reviewed "+task+" bindings · discovery order, recent failures, usable source history and estimated cost. Each call must fit the remaining reserve.");
   const selected = allowed
     .filter((p) => ranking.includes(p))
-    .sort((a, b) => ranking.indexOf(a) - ranking.indexOf(b))
+    .sort((a, b) => score.get(a)! - score.get(b)!)
     .slice(0, 2);
   await log("Matched reviewed providers", selected.join(", ") || "None");
   for (const [index, provider] of selected.entries()) {
+    signal?.throwIfAborted();
     if (index) await log("Alternative capability selected", provider);
     try {
       const result = await request(
@@ -217,7 +204,7 @@ export async function discover(
         "search",
         { query: goal, provider },
         tick,
-        log,
+        log,provider,signal,
       );
       const parsed = routeResults.safeParse(result);
       if (!parsed.success) {
@@ -234,7 +221,7 @@ export async function discover(
         await log("No matching reviewed route", provider);
         continue;
       }
-      const schema = await request(run, "route", { id: route.id }, tick, log);
+      const schema = await request(run, "route", { id: route.id }, tick, log,route.service,signal);
       check(
         (digest(json(schema)) === route.schemaHash &&
           strings(schema).includes(route.input)) ||
@@ -254,20 +241,31 @@ export async function discover(
           [route.argsKey ?? cfg.argsKey!]: { [route.input]: url || goal },
         },
         tick,
-        log,
+        log,route.service,signal,route.estimate,
       );
+      check(data&&typeof data==="object"&&(!route.output||route.output in data),"Output schema mismatch")
       const links = [
         ...new Set(
-          strings(data)
-            .flatMap((s) => s.match(/https:\/\/[^\s"<>]+?\.pdf\b/gi) || [])
-            .filter(official),
+          strings(route.output?(data as Record<string,unknown>)[route.output]:data)
+            .flatMap((s) => s.match(/https:\/\/[^\s"<>]+/gi) || [])
+            .map(s=>s.replace(/[),.;]+$/,"")).filter(official),
         ),
       ];
-      if (links.length) {
-        await log("Official PDF candidates", String(links.length));
-        return links.slice(0, 6);
+      const pdfs=links.filter(s=>/\.pdf$/i.test(s)).slice(0,6);
+      const page=links.find(s=>!s.toLowerCase().endsWith(".pdf")&&new URL(s).pathname!=="/");
+      if(pdfs.length||(!url&&page)){
+       await write(sql`update provider_executions set sources=${pdfs.length+Number(!url&&!!page)} where id=(select max(id) from provider_executions where run=${run} and operation='call' and service=${route.service})`);
+       await log("Official PDF candidates",String(pdfs.length));
+       if(!url&&page&&cfg.routes.some(r=>r.task==="links"&&r.service!==route.service)){
+         await log("Inspect attachment index",new URL(page).hostname+" · complementary service");
+         try{
+         const attachments=await discover(run,goal+" attachments",page,tick,log,route.service,signal);
+         return [...new Set([...pdfs,...attachments])].slice(0,8)
+         }catch{await log("Attachment lookup incomplete")}
+       }
+       if(pdfs.length)return pdfs;
       }
-      await log("No eligible PDF links", route.service);
+      await log("No eligible PDF links",route.service);
     } catch (e) {
       await log(
         "Route unavailable",

@@ -1,7 +1,10 @@
+import {program} from "./program";
+import {bounded} from "./limit";
 export const PRODUCK_REST_BASE_URL = "https://agentic.tryproduck.com/api/v1";
 
 export type ProduckClientOptions = {
   apiKey: string;
+ signal?:AbortSignal;
   authorize?: () => Promise<void>;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
@@ -17,7 +20,7 @@ export class ProduckClient {
   private readonly authorize?: () => Promise<void>;
   private requestStarted = false;
 
-  constructor(options: ProduckClientOptions) {
+  constructor(private options: ProduckClientOptions) {
     if (!options.apiKey.trim()) throw new Error("PRODUCK_API_KEY is required");
     this.apiKey = options.apiKey;
     this.authorize = options.authorize;
@@ -47,20 +50,14 @@ export class ProduckClient {
   }
 
   /** Produck accepts async JavaScript arrow-function source as the code string. */
-  searchCode(): Promise<unknown> {
-    throw new Error(
-      "Code search is disabled pending verified sandbox bindings",
-    );
-  }
+  searchCode(code:string):Promise<unknown>{ return this.request("POST","/search/code",{code:program({code})}) }
 
   call(body: Record<string, unknown>): Promise<unknown> {
     return this.request("POST", "/call", body);
   }
 
   /** The caller must provide a body matching a previously reviewed route schema. */
-  execute(): Promise<unknown> {
-    throw new Error("Remote code disabled. Use a reviewed route.");
-  }
+  execute(code:string):Promise<unknown>{return this.request("POST","/execute",{code:program({code})})}
 
   private async request(
     method: "GET" | "POST",
@@ -91,7 +88,7 @@ export class ProduckClient {
           ...(body ? { "Content-Type": "application/json" } : {}),
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
-        signal: controller.signal,
+        signal:this.options.signal?AbortSignal.any([controller.signal,this.options.signal]):controller.signal,
       });
 
       this.logger(
@@ -103,7 +100,7 @@ export class ProduckClient {
           `Produck request failed: ${method} ${logPath} returned HTTP ${response.status}`,
         );
       }
-      return (await response.json()) as unknown;
+      return await bounded(response);
     } catch (error) {
       if (
         error instanceof Error &&
