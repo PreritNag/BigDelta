@@ -16,11 +16,13 @@ export const labels = {
   documents: "Mandatory documents",
   instructions: "Submission instructions",
   audit: "Security audit",
+  security:"Performance security",eligibility:"Eligibility requirements",turnover:"Minimum turnover",experience:"Previous experience",deliverables:"Deliverables",duration:"Contract duration",sla:"Service level agreement",warranty:"Warranty",declarations:"Mandatory declarations",penalty:"Penalty clauses",compliance:"Compliance obligations",custom:"Project requirement",
 };
 export type Field = keyof typeof labels;
 export const fields = Object.keys(labels) as Field[];
 export const profileLabels = {
   name: "Company name",
+  department:"Tender department", industry:"Industry",capabilities:"Technical capabilities",documents:"Existing compliance documents", constraints:"Financial constraints",owners:"Internal owners and departments", custom:"Project requirement label",
   turnover: "Annual turnover",
   experience: "Relevant experience",
   values: "Previous project values",
@@ -91,7 +93,7 @@ export type Fact = {
   excerpt: string;
   clause: string;
   status: "Verified" | "Needs review" | "Unverified";
-  rank: number;
+  rank: number;published?:string;issuer?:string;
 };
 export type Item = {
   field: Field;
@@ -111,7 +113,7 @@ export type Finding = {
   status: Fact["status"];
   kind: string;
   owner: string;
-  severity: string;
+  severity: string; rationale?:string;previousValue?:string;urgency?:string;financialImpact?:string;complianceImpact?:string;
   action: string;
   impact: string;
   blocker: boolean;
@@ -124,7 +126,7 @@ export type Proposal = {
   proposed: string;
   status: string;
   at?: number;
-  actor?: string;
+  actor?: string; notes?:string;rationale?:string;
   run: string;
 };
 export type Run = {
@@ -137,6 +139,7 @@ export type Run = {
 };
 export type Step = { id: number; at: number; title: string; detail: string };
 export type Summary = {
+  documents?:string[];
   references?: { document: string; target: string; resolved: number }[];
   findings: Finding[];
   missing: string[];
@@ -156,6 +159,10 @@ export type Workspace = Project & {
   audit: Proposal[];
   selected?: Run;
   live: boolean;
+  phases:{stage:string;at:number}[];
+  executions:{id:number;service:string;operation:string;transport:string;request:string;started:number;ms:number|null;status:string;reserved:number;reported:number|null;estimate:number|null;remote:string|null;sources:number|null}[];
+  revisions:(Item&{at:number})[];
+  snapshot?:{profile:Profile;items:Item[]};
 };
 export const golden = "GEM/2024/B/4951284";
 export const demoInput = {

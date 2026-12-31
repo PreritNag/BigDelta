@@ -10,7 +10,7 @@ mkdirSync(files, { recursive: true });
 const client = createClient({ url: "file:" + path.replaceAll("\\", "/") });
 export const db = drizzle(client);
 export const ready = client.executeMultiple(
-  readFileSync("migrations/001.sql", "utf8")+"\n"+readFileSync("migrations/002.sql","utf8"),
+  readFileSync("migrations/001.sql", "utf8")+"\n"+readFileSync("migrations/002.sql","utf8")+"\n"+readFileSync("migrations/003.sql","utf8"),
 );
 export async function rows<T>(q: SQL) {
   await ready;

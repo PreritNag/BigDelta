@@ -1,3 +1,4 @@
+import {cancel} from "../../../workflow";
 import { after } from "next/server";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
@@ -25,6 +26,7 @@ async function stream(req: Request, id: string) {
   const enc = new TextEncoder();
   let last = Number(req.headers.get("last-event-id") || 0),
     closed = false;
+  check(Number.isSafeInteger(last)&&last>=0,"Invalid event cursor",400);
   await one(sql`select id from agent_runs where id=${id}`);
   return new Response(
     new ReadableStream({
@@ -99,6 +101,7 @@ async function handler(
         413,
       );
     }
+    if(kind==="health"&&get&&!id){await one(sql`select count(*) n from projects`);return ok({status:"ok"})}
     if (kind === "projects") {
       if (!id && get) return ok(await listing());
       if (!id && post) return ok({ id: await create(await req.json()) }, 201);
@@ -184,6 +187,7 @@ async function handler(
             id,
           ),
         );
+      if(post&&action==="cancel"){await cancel(id);return ok(true)}
       if (post && action === "resume") {
         await resume(id);
         after(() => investigate(id));
@@ -196,14 +200,13 @@ async function handler(
       post &&
       (action === "approve" || action === "reject")
     ) {
-      const { project } = z
-        .object({ project: z.string().uuid() })
+      const {project,notes,rationale}=z.object({project:z.string().uuid(),notes:z.string().trim().max(1500).default(""),rationale:z.string().trim().max(500).default("")}).strict()
         .parse(await req.json());
       return ok(
         await decide(
           id,
           project,
-          action === "approve" ? "approved" : "rejected",
+          action === "approve" ? "approved" : "rejected",notes,rationale,
         ),
       );
     }

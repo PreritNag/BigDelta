@@ -64,3 +64,7 @@ Final server check on 127.0.0.1 port 3000 returned a completed JSON report with 
 ## Release audit and integration phase
 
 See REQUIREMENTS_TRACEABILITY.md for the initial matrix. Patched dependency audit passed. Type checking, lint and 16 offline tests passed, including MCP JSON/SSE, two complementary simulated providers, bounded reads, cache expiry and concurrent reservation. No authenticated requests. No verified provider charge cap, provider contract, model result or hosted tool listing. Container engine unavailable.
+
+## Investigation and document phase
+
+23/23 Vitest, lint and type checks passed. Isolated MEA run took 992 ms, two pending corrections and zero network requests. The ICAR case matched eight annotated page values and correctly retained review status. The first evaluation exposed EMD instructions being treated as a second amount. The parser now separates these clauses. Migration and review tests preserve original checklist snapshots, revisions and notes.

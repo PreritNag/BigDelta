@@ -1,3 +1,4 @@
+import {historical} from "./historical";
 import {
   labels,
   fields,
@@ -9,6 +10,8 @@ import {
   type Profile,
 } from "./model";
 export function normalize(value: string) {
+  const month=value.match(/^(\d\d)-([a-z]{3})-(\d{4}) (\d\d):(\d\d) (AM|PM)$/i);
+ if(month){const m="jan feb mar apr may jun jul aug sep oct nov dec".split(" ").indexOf(month[2].toLowerCase())+1;if(m)return month[3]+"-"+String(m).padStart(2,"0")+"-"+month[1]+" "+String(Number(month[4])%12+(month[6].toUpperCase()==="PM"?12:0)).padStart(2,"0")+":"+month[5]}
   const v = value.trim().toLowerCase().replace(/\s+/g, " ");
   const date = v.match(
     /^(\d{1,2})[.-](\d{1,2})[.-](\d{4})(?: (?:till )?(\d\d):?(\d\d)(?::00| hours)?)?$/,
@@ -55,7 +58,7 @@ export function makeFact(
       : "";
   const explicit =
     /^(?:Original tender|(?:corrigendum|amendment) \d+)$/i.test(d.version) &&
-    !/ignore (?:previous|all)|system prompt|disregard instructions|example only|bidder question/i.test(
+    !/ignore (?:instructions|previous|all)|system prompt|disregard instructions|example only|bidder question/i.test(
       d.pages.join(" "),
     );
   const simple =
@@ -65,13 +68,15 @@ export function makeFact(
         ? unit === "INR"
         : /^(deadline|opening)$/.test(field) &&
           /^\d{4}-\d\d-\d\d [0-2]\d:[0-5]\d$/.test(normalized);
+  const removal=/^(?:removed|withdrawn|deleted)$/i.test(value)&&rank>0;
+ const validDate=!["deadline","opening"].includes(field)||(!Number.isNaN(Date.parse(normalized.replace(" ","T")+"Z"))&&new Date(normalized.replace(" ","T")+"Z").toISOString().slice(0,16)===normalized.replace(" ","T"));
   const trusted =
     d.quality === "Extracted" &&
     ((method === "Reviewed clause" && d.authority === "Official fixture") ||
       (method === "Label match" &&
         d.authority === "Official" &&
         explicit &&
-        simple));
+        ((simple&&validDate)||removal)));
   return {
     id: crypto.randomUUID(),
     document: d.id,
@@ -82,128 +87,17 @@ export function makeFact(
     excerpt,
     rank,
     source: d.source,
-    version: d.version,
+    version: d.version,published:d.published,issuer:d.issuer,
     page,
     method,
     clause,
     status: !valid ? "Unverified" : trusted ? "Verified" : "Needs review",
   };
 }
-export function extractFacts(d: DocumentData) {
-  const out: Fact[] = [];
-  if (d.authority === "Official fixture") {
-    const add = (
-      field: Field,
-      page: number,
-      re: RegExp,
-      rank: number,
-      clause: string,
-      idx = 0,
-    ) => {
-      const m = [...d.pages[page - 1].matchAll(new RegExp(re.source, "g"))][
-        idx
-      ];
-      if (m)
-        out.push(
-          makeFact(d, field, m[1], page, m[0], rank, clause, "Reviewed clause"),
-        );
-    };
-    if (d.version === "Original tender") {
-      add(
-        "deadline",
-        1,
-        /Bid End Date.{1,100}?(\d\d-\d\d-\d{4} \d\d:\d\d:00)/,
-        0,
-        "Bid details",
-      );
-    }
-    if (d.version === "Corrigendum 1") {
-      for (const i of [0, 1]) {
-        add(
-          "scope",
-          14,
-          /Implementation of (\d+ additional use cases) based on historical events requiring rapid response or new scenario suggested by MEA/,
-          i,
-          "6.1 · row 8",
-          i,
-        );
-        add(
-          "scope",
-          15,
-          /Implementation of (\d+ additional use cases) based on historical events requiring rapid response or new scenario suggested by MEA/,
-          i,
-          "11.0 · row 8",
-          i,
-        );
-        add(
-          "payment",
-          15,
-          /In 4 installments of 5% after completion of every set of (\d+ use cases) ?, totaling 20% of Phase A of financial quote/,
-          i,
-          "11.0 · row 8",
-          i,
-        );
-        add(
-          "emd",
-          15,
-          /Earnest Money Deposit \(amounting to (Rs [\d,]+\/-)/,
-          i,
-          "12.1 (i)",
-          i,
-        );
-        add(
-          "audit",
-          14,
-          /Carry IT security audit of the application before go-live by (STQC \(Standardisation Testing and Quality Certification\)(?: \/ Cert-IN certified agency)?)/,
-          i,
-          "2.0.8",
-          i,
-        );
-        add(
-          "deadline",
-          14,
-          /Bid submission end date ([\d.]+ till \d+ hours)/,
-          i,
-          "Important dates",
-          i,
-        );
-        add(
-          "deposit",
-          14,
-          /submission, in hardcopy ([\d.]+ till \d+ hours)/,
-          i,
-          "Important dates",
-          i,
-        );
-        add(
-          "deposit",
-          15,
-          /physically submitted by ([\d.]+ upto [\d:]+ (?:noon|hours))/,
-          i,
-          "12.1 (ii)",
-          i,
-        );
-      }
-    }
-    if (d.version === "Corrigendum 2") {
-      add(
-        "deadline",
-        1,
-        /Bid submission end date ([\d.]+ till \d+ hours)/,
-        2,
-        "Important dates",
-      );
-      add(
-        "deposit",
-        1,
-        /submission, in hardcopy ([\d.]+ till \d+ hours)/,
-        2,
-        "Important dates",
-      );
-    }
-    return out;
-  }
-  const rank = Number(d.version.match(/\d+/)?.[0] || 0);
+export function extractFacts(d:DocumentData,custom=""){
+ const out:Fact[]=[];
+ if(d.authority==="Official fixture")return historical(d,makeFact);
+ const rank = Number(d.version.match(/\d+/)?.[0] || 0);
   const aliases: Partial<Record<Field, string>> = {
     deadline: "bid end date|submission deadline|bid submission end date",
     emd: "EMD(?: amount)?",
@@ -212,12 +106,22 @@ export function extractFacts(d: DocumentData) {
     issuer: "issuer",
     opening: "opening date",
     payment: "payment trigger",
-    fees: "tender fee",
+    fees: "tender fee",duration:"period of work",experience:"prior experience",sla:"SLA",security:"performance guarantee",penalty:"penalty",custom:custom.trim().slice(0,80).replace(/[.*+?^$()|[\]\\{}]/g,"\\$&"),
   };
   d.pages.forEach((page, i) => {
+    const tables:[Field,RegExp][]=[
+     ["identifier",/\bTender ID\s+(\d{4}_[A-Z]+_\d+_\d+)/gi],
+     ["fees",/\bTender Fee in\s+(₹\s*[\d,]+(?:\.\d+)?)/gi],
+     ["emd",/\bEMD Amount in\s+(₹\s*[\d,]+(?:\.\d+)?)/gi],
+     ["deadline",/\bBid Submission End Date\s+(\d\d-[a-z]{3}-\d{4} \d\d:\d\d [AP]M)/gi],
+     ["opening",/\bBid Opening Date\s+(\d\d-[a-z]{3}-\d{4} \d\d:\d\d [AP]M)/gi],
+     ["duration",/\bPeriod Of Work\(Days\)\s+(\d+)\b/gi],
+     ["issuer",/\bTender Inviting Authority Name (.{2,100}?) Address /gi]
+    ]
+    for(const [field,re] of tables)for(const m of page.matchAll(re))if(out.length<200)out.push(makeFact(d,field,m[1],i+1,m[0].trim(),rank,field==="duration"?"Period of work in days":"Tender details"))
     for (const field of fields) {
       const re = new RegExp(
-        "(?:" +
+        "\\b(?:" +
           labels[field] +
           "|" +
           (aliases[field] || field) +
@@ -226,10 +130,10 @@ export function extractFacts(d: DocumentData) {
       );
       for (const m of page.matchAll(re))
         if (out.length < 200)
-          out.push(makeFact(d, field, m[1].trim(), i + 1, m[0], rank));
+          out.push(makeFact(d,field==="emd"&&/\b(?:submit|upload|attach|send)\b/i.test(m[1])?"instructions":field,m[1].trim(),i+1,m[0],rank,page.slice(Math.max(0,m.index!-50),m.index).match(/(?:clause|section)\s+[\d.]+\s*$/i)?.[0].trim()||""));
     }
   });
-  return out;
+  return out.filter((f,i)=>!out.slice(0,i).some(g=>f.field===g.field&&f.excerpt===g.excerpt&&f.clause===g.clause));
 }
 export function equivalent(field: Field, a: string, b: string) {
   if (!a || !b) return false;
@@ -241,6 +145,7 @@ export function equivalent(field: Field, a: string, b: string) {
       b.includes("Cert-IN"))
   );
 }
+function dateValue(s:string){const v=normalize(s);return Date.parse(/^\d{4}/.test(v)?v:s)}
 export function compare(
   facts: Fact[],
   items: Item[],
@@ -264,7 +169,9 @@ export function compare(
         item = items.find((i) => i.field === field);
       const draft = item?.value || "",
         original = first?.rank === 0 ? first.value : "";
+      const prior=history.filter(h=>h.rank<(last?.rank??0)).at(-1);
       const conflict =
+        new Set(history.map(h=>h.issuer?.trim().toLowerCase()).filter(Boolean)).size>1||history.some((h,i)=>{const p=history[i-1];return p&&h.rank>p.rank&&h.published&&p.published&&dateValue(h.published)<dateValue(p.published)})|| (last?.method!=="Reviewed clause"&&new Set(history.map(h=>h.clause).filter(Boolean)).size>1)||
         new Set(
           history.filter((f) => f.rank === last?.rank).map((f) => f.normalized),
         ).size > 1;
@@ -274,8 +181,7 @@ export function compare(
           : conflict ||
               incomplete ||
               history.some((h) => h.status !== "Verified") ||
-              (!history.some((h) => h.rank === 0) &&
-                last.method !== "Reviewed clause")
+              (!history.some((h) => h.rank === 0) && last.method !== "Reviewed clause"&&!/\b(?:added|new)\b/i.test(last.excerpt))
             ? "Needs review"
             : "Verified";
       const effective = conflict ? "" : last?.value || "";
@@ -284,7 +190,7 @@ export function compare(
         ? "Conflicting"
         : status !== "Verified"
           ? "Unresolved"
-          : /^removed|withdrawn$/i.test(effective)
+          : /^(removed|withdrawn|deleted)$/i.test(effective)
             ? "Removed"
             : !original
               ? "Added"
@@ -293,16 +199,17 @@ export function compare(
                 : normalize(original) !== normalize(effective)
                   ? "Changed"
                   : "Unchanged";
-      const owner = ["scope", "technical", "implementation"].includes(field)
+      const owner = ["warranty","penalty","duration"].includes(field)?"Legal":["sla","deliverables"].includes(field)?"Operations":["turnover","experience","eligibility"].includes(field)?"Management":["scope", "technical", "implementation"].includes(field)
         ? "Engineering"
-        : ["payment", "emd", "fees", "financial"].includes(field)
+        : ["payment", "emd", "fees", "financial","security"].includes(field)
           ? "Finance"
-          : ["audit", "certifications"].includes(field)
+          : ["audit", "certifications","declarations","compliance","documents"].includes(field)
             ? "Compliance"
-            : "Bid operations";
-      const blocker = status !== "Verified" || !item?.done || !!outdated;
+            : "Procurement";
+      const blocker = status !== "Verified" || !item?.done || !draft || !!outdated;
       const old = previous.find((f) => f.field === field);
       const context =
+        field==="experience"?profile.experience:field==="turnover"?profile.turnover:field==="documents"?profile.documents:field==="deliverables"?profile.resources:
         field === "financial"
           ? profile.turnover
           : field === "certifications"
@@ -335,6 +242,9 @@ export function compare(
       )
         impact =
           "The original schedule and clause disagree. Corrigendum 1 aligned both dates before the second extension.";
+      const severity=conflict?"Critical":status!=="Verified"?"Unknown":!blocker?"Low":["deadline","deposit","emd","security"].includes(field)?"Critical":outdated?"High":"Medium";
+ const rationale=conflict?"Evidence conflicts. Confirm the applicable clause with the issuer.":status!=="Verified"?"Insufficient verified evidence.":!blocker?"Checklist matches and review is complete.":severity==="Critical"?"Unresolved timing or deposit condition may prevent submission.":outdated?"The company entry disagrees with the effective term.":"Required work is incomplete.";
+ const financialImpact=status==="Verified"&&last?.unit==="INR"&&first.unit==="INR"?"Nominal change INR "+(Number(last.normalized.slice(4))-Number(first.normalized.slice(4))):owner==="Finance"?"Validate the payment and cash-flow assumptions. "+(profile.constraints||""):"No quantified exposure.";
       return {
         field,
         history,
@@ -346,7 +256,7 @@ export function compare(
         kind,
         owner,
         blocker,
-        severity: blocker ? "High" : "Low",
+        severity,rationale,previousValue:prior?.value||"",urgency:blocker?"Resolve before submission":"Monitor amendments",financialImpact,complianceImpact:blocker?"Confirm conformity and record completion.":"Retain supporting evidence.",
         action:
           status !== "Verified"
             ? "Resolve evidence"
@@ -386,7 +296,7 @@ export function readiness(findings: Finding[], items: Item[]) {
     missing,
     outdated,
     pending,
-    unresolved,
+    unresolved,verified:total-unresolved,conflicting:findings.filter(f=>f.kind==="Conflicting").length,
     unknown: unresolved,
     blockers,
     percent: total ? Math.round((100 * satisfied) / total) : null,
