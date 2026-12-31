@@ -12,6 +12,8 @@ if (
   );
   console.info(publishedCatalog);
 } else {
+  if (process.env.PRODUCK_TRANSPORT === "MCP")
+    throw Error("REST smoke only. Review the MCP session separately.");
   const { request, discover, enabled } = await import("../src/runtime");
   const { uid } = await import("../src/db");
   const log = async (title: string) => console.info(title);

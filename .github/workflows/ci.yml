@@ -1,0 +1,31 @@
+name: Offline release
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_PATH: data/ci.db
+      PRODUCK_LIVE_MODE: "false"
+      LLM_LIVE: "false"
+      NEXT_TELEMETRY_DISABLED: "1"
+      CHROME_CHANNEL: chromium
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.20.0
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - run: node scripts/persistence.mjs
+      - run: docker compose config --quiet
+        env:
+          WORKSPACE_PASSWORD: temporary-ci-config-only

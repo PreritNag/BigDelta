@@ -1,3 +1,5 @@
+// Simulated authorization. Test the actual guard separately in approval.test.ts.
+vi.mock("../src/integrations/produck/approval", () => ({ preflight: vi.fn() }));
 import { it, expect, vi, afterEach } from "vitest";
 import { normalize, readiness, compare, extractFacts } from "../src/analysis";
 import { golden, type DocumentData } from "../src/model";
@@ -168,6 +170,7 @@ it("processes an unseen PDF and flags missing references, injection and scans", 
   expect(w.selected?.status).toBe("partial");
 });
 it("refuses overspend and caches simulated discovery without replay", async () => {
+  vi.stubEnv("PRODUCK_APPROVED_REQUESTS", "[]");
   vi.stubEnv("PRODUCK_LIVE_MODE", "true");
   vi.stubEnv("PRODUCK_API_KEY", "fake");
   vi.stubEnv("PRODUCK_MAX_CHARGE", "150");
@@ -186,6 +189,7 @@ it("refuses overspend and caches simulated discovery without replay", async () =
   await expect(charge("other")).rejects.toThrow();
 });
 it("falls back on timeout and rejects unsupported model excerpts", async () => {
+  vi.stubEnv("LLM_APPROVED_DOCUMENTS", "synthetic");
   vi.stubEnv("LLM_LIVE", "true");
   vi.stubEnv("GOOGLE_GENERATIVE_AI_API_KEY", "fake");
   vi.stubEnv("GROQ_API_KEY", "fake");
@@ -212,6 +216,7 @@ it("falls back on timeout and rejects unsupported model excerpts", async () => {
     await modelFacts(
       {
         pages: ["other"],
+        hash: "synthetic",
         authority: "Official",
         version: "Original",
       } as DocumentData,

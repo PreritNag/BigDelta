@@ -72,3 +72,7 @@ See REQUIREMENTS_TRACEABILITY.md for the initial matrix. Patched dependency audi
 ## Review experience phase
 
 Production build and isolated Playwright passed with the new inspector, graph filters, reviewer notes, mobile Activity navigation, CSRF rejection and selected-run print page. The rehearsal produced a local PDF. Browser locators now distinguish a displayed warning from the same text in the summary and select the specific requirement node.
+
+## Security and production verification
+
+Added exact request grants and document approvals, private deployment defaults, mutation limits, health, CI, migration and restart checks. Formatted changed code. Type checking, lint, 26 Vitest tests, production build, isolated Chrome flow and authenticated process restart passed. Compose configuration passed with a disposable environment value. Docker runtime, hosted CI and live services are unverified.

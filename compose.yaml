@@ -8,6 +8,12 @@ services:
     environment:
       PRODUCK_LIVE_MODE: "false"
       LLM_LIVE: "false"
-      WORKSPACE_PASSWORD: ${WORKSPACE_PASSWORD:-}
+      REQUIRE_AUTH: "true"
+      WORKSPACE_PASSWORD: ${WORKSPACE_PASSWORD:?Set a unique workspace password of at least 16 characters}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/api/health',{headers:{authorization:'Basic '+Buffer.from('owner:'+process.env.WORKSPACE_PASSWORD).toString('base64')}}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
 volumes:
   workspace:

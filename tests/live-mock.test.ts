@@ -1,3 +1,5 @@
+// Simulated authorization. Test the actual guard separately in approval.test.ts.
+vi.mock("../src/integrations/produck/approval", () => ({ preflight: vi.fn() }));
 import { it, expect, vi, afterEach } from "vitest";
 import {
   catalogSummary,
@@ -40,6 +42,7 @@ it("mock only: ranks services, rejects schema changes, selects alternative and c
     schemaHash: digest(JSON.stringify(schema)),
     input: "keywords",
   };
+  vi.stubEnv("PRODUCK_APPROVED_REQUESTS", "[]");
   vi.stubEnv("PRODUCK_LIVE_MODE", "true");
   vi.stubEnv("PRODUCK_API_KEY", "fake");
   vi.stubEnv("PRODUCK_MAX_CHARGE", "25");
@@ -104,6 +107,7 @@ it("mock only: ranks services, rejects schema changes, selects alternative and c
   ]);
 });
 it("mock only: one reviewed provider skips ranking and rejects an ID found only in prose", async () => {
+  vi.stubEnv("PRODUCK_APPROVED_REQUESTS", "[]");
   vi.stubEnv("PRODUCK_LIVE_MODE", "true");
   vi.stubEnv("PRODUCK_API_KEY", "unscoped-test");
   vi.stubEnv("PRODUCK_MAX_CHARGE", "10");

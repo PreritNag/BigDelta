@@ -21,7 +21,7 @@ export async function create(raw: unknown) {
     p = parsed.demo ? input.parse(demoInput) : parsed;
   check(
     !p.url || official(p.url),
-    "Enter an HTTPS gov.in or nic.in URL without query parameters.",
+    "Enter a reviewed official HTTPS URL with only public tender references.",
     400,
   );
   const id = uid();
@@ -122,13 +122,23 @@ export async function workspace(
         ).summary,
       )
     : null;
-  const [snap]=await rows<{profile:string;items:string}>(sql`select * from snapshots where run=${rid}`);
+  const [snap] = await rows<{ profile: string; items: string }>(
+    sql`select * from snapshots where run=${rid}`,
+  );
   return {
     ...p,
-    snapshot:snap?{profile:JSON.parse(snap.profile),items:JSON.parse(snap.items)}:undefined,
-    phases:await rows(sql`select stage,at from phases where run=${rid} order by id`),
-    executions:await rows(sql`select id,service,transport,operation,request,status,ms,started,reserved,reported,estimate,sources,remote from provider_executions where run=${rid} order by id`),
-    revisions:await rows(sql`select field,revision,value,done,at from revisions where project=${id} order by at desc,revision desc limit 200`),
+    snapshot: snap
+      ? { profile: JSON.parse(snap.profile), items: JSON.parse(snap.items) }
+      : undefined,
+    phases: await rows(
+      sql`select stage,at from phases where run=${rid} order by id`,
+    ),
+    executions: await rows(
+      sql`select id,service,transport,operation,request,status,ms,started,reserved,reported,estimate,sources,remote from provider_executions where run=${rid} order by id`,
+    ),
+    revisions: await rows(
+      sql`select field,revision,value,done,at from revisions where project=${id} order by at desc,revision desc limit 200`,
+    ),
     profile,
     items,
     runs,
@@ -144,7 +154,9 @@ export async function workspace(
 export async function decide(
   id: string,
   project: string,
-  decision: "approved" | "rejected",notes="",rationale="",
+  decision: "approved" | "rejected",
+  notes = "",
+  rationale = "",
 ) {
   await ready;
   return db.transaction(
@@ -192,7 +204,9 @@ export async function decide(
       await tx.run(
         sql`insert into approvals values(${id},${decision},${Date.now()},'Workspace owner')`,
       );
-      await tx.run(sql`insert into decision_details values(${id},${notes},${rationale})`);
+      await tx.run(
+        sql`insert into decision_details values(${id},${notes},${rationale})`,
+      );
       await tx.run(
         sql`update change_proposals set status=${decision} where id=${id}`,
       );

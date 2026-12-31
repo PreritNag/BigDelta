@@ -1,9 +1,15 @@
-import {advance,controllers} from "./workflow";
+import { advance, controllers } from "./workflow";
 import { sql, write, one, rows, db, check, uid, json, Problem } from "./db";
 import { workspace } from "./store";
 import { compare, extractFacts } from "./analysis";
-import { references, fixture, savePdf, download,matchesTender } from "./documents";
-import { discover, modelFacts, type Log } from "./runtime";
+import {
+  references,
+  fixture,
+  savePdf,
+  download,
+  matchesTender,
+} from "./documents";
+import { discover, closeRun, modelFacts, type Log } from "./runtime";
 import type { DocumentData, Run, Summary, Fact } from "./model";
 const bound = (value: string | undefined, max: number) =>
   Math.max(1, Math.min(Number(value) || max, max));
@@ -58,7 +64,9 @@ export async function resume(id: string) {
     sql`update or ignore agent_runs set status='running',updated=${Date.now()} where id=${id} and (status='failed' or (status='running' and updated<${Date.now() - timeout - 5000})) and id=(select id from agent_runs where project=${r.project} order by started desc limit 1)`,
   );
   check(result.rowsAffected, "Run already active or closed");
-  await write(sql`insert into phases(run,stage,at) values(${id},'queued',${Date.now()})`);
+  await write(
+    sql`insert into phases(run,stage,at) values(${id},'queued',${Date.now()})`,
+  );
   await logFor(id)(
     "Investigation resumed",
     "Restoring saved documents and queue",
@@ -66,14 +74,17 @@ export async function resume(id: string) {
 }
 export async function investigate(id: string) {
   const run = await one<Stored>(sql`select * from agent_runs where id=${id}`);
-  if(run.status!=="running")return;
+  if (run.status !== "running") return;
   const log = logFor(id),
     state: State = JSON.parse(run.checkpoint),
     live = run.mode === "Live";
   const deadline = Date.now() + timeout;
-  const control=new AbortController();
-  const signal=AbortSignal.any([control.signal,AbortSignal.timeout(Math.ceil(timeout))]);
-  controllers.set(id,control);
+  const control = new AbortController();
+  const signal = AbortSignal.any([
+    control.signal,
+    AbortSignal.timeout(Math.ceil(timeout)),
+  ]);
+  controllers.set(id, control);
   function tick(external = false) {
     signal.throwIfAborted();
     check(
@@ -93,8 +104,9 @@ export async function investigate(id: string) {
       sql`update agent_runs set checkpoint=${json(state)},updated=${Date.now()} where id=${id}`,
     );
   try {
-    await advance(id,"planning");
+    await advance(id, "planning");
     const w = await workspace(run.project);
+    check(w.docs.length <= 40, "Too many documents for one investigation");
     const previous = w.reviewed
       ? (await workspace(w.id, w.reviewed)).summary
       : null;
@@ -106,7 +118,7 @@ export async function investigate(id: string) {
       "Plan created",
       `Review ${w.profile.name || "company"} against ${w.demo ? "the historical MEA packet" : live ? "official sources and attached PDFs" : "attached PDFs"}. Resolve references, verify clauses and compare ${w.items.length} checklist items.`,
     );
-    await advance(id,"retrieving");
+    await advance(id, "retrieving");
     const docs = new Map<string, DocumentData>();
     const add = async (d: DocumentData) => {
       if (docs.has(d.hash)) return;
@@ -143,8 +155,7 @@ export async function investigate(id: string) {
           numbers(d).includes(n) &&
           d.quality === "Extracted" &&
           (w.demo ||
-            (!!w.tender &&
-              matchesTender(w.tender,d.pages.join(" ")))),
+            (!!w.tender && matchesTender(w.tender, d.pages.join(" ")))),
       );
     const scheduled = new Set<number>();
     while (true) {
@@ -162,7 +173,9 @@ export async function investigate(id: string) {
             }
           }
         if (!state.queue.length) break;
-        await advance(id,"replanning");await save();await advance(id,"retrieving");
+        await advance(id, "replanning");
+        await save();
+        await advance(id, "retrieving");
         await log(
           "Plan updated",
           "Retrieve the referenced amendment before comparison",
@@ -179,25 +192,36 @@ export async function investigate(id: string) {
               task.startsWith("search:") ||
               !task.toLowerCase().endsWith(".pdf")
             ) {
-              await advance(id,"discovering");
-              const goal = `${w.tender || w.title} ${w.profile.department||""} official government PDF ${task.startsWith("search:") ? task.slice(7) : "attachments"}`;
+              await advance(id, "discovering");
+              const goal = `${w.tender || w.title} ${w.profile.department || ""} official government PDF ${task.startsWith("search:") ? task.slice(7) : "attachments"}`;
               state.queue.push(
                 ...(await discover(
                   id,
                   goal,
                   task.startsWith("search:") ? "" : task,
                   call,
-                  log,"",signal,
+                  log,
+                  "",
+                  signal,
                 )),
               );
             } else {
               call();
               await log("Local PDF download", task);
-              let finalUrl=task;
-              const redirect=(next:string)=>{call();finalUrl=next};
+              let finalUrl = task;
+              const redirect = (next: string) => {
+                call();
+                finalUrl = next;
+              };
               let bytes: Buffer;
               try {
-                bytes = await download(task,deadline-Date.now(),signal,0,redirect);
+                bytes = await download(
+                  task,
+                  deadline - Date.now(),
+                  signal,
+                  0,
+                  redirect,
+                );
               } catch (err) {
                 if (err instanceof Problem) throw err;
                 call();
@@ -205,7 +229,13 @@ export async function investigate(id: string) {
                   "Retry initiated",
                   "Transient PDF read failure · final attempt",
                 );
-                bytes = await download(task,deadline-Date.now(),signal,0,redirect);
+                bytes = await download(
+                  task,
+                  deadline - Date.now(),
+                  signal,
+                  0,
+                  redirect,
+                );
               }
               const doc = await savePdf(w, bytes, finalUrl);
               if (doc.authority === "Official") await add(doc);
@@ -219,7 +249,11 @@ export async function investigate(id: string) {
           );
           await log("Retrieval incomplete", state.missing.at(-1));
         }
-        if(live&&(task.startsWith("search:")||!task.toLowerCase().endsWith(".pdf")))await advance(id,"retrieving");
+        if (
+          live &&
+          (task.startsWith("search:") || !task.toLowerCase().endsWith(".pdf"))
+        )
+          await advance(id, "retrieving");
         state.seen.push(task);
       }
       state.queue.shift();
@@ -235,7 +269,8 @@ export async function investigate(id: string) {
       state.missing.push(
         "No matching documents. Attach a PDF to investigate offline.",
       );
-    await advance(id,"extracting");
+    await closeRun(id, log);
+    await advance(id, "extracting");
     const facts: Fact[] = [];
     for (const d of docs.values()) {
       tick();
@@ -248,14 +283,33 @@ export async function investigate(id: string) {
         if (!resolved(n)) state.missing.push("Corrigendum " + n);
         else await log("Reference resolved", d.version + " → Corrigendum " + n);
       }
-      const local = extractFacts(d,w.profile.custom);
-      if(local.length>=200)state.missing.push("Field limit reached. Review remaining text.");
-      if (!w.demo && !local.length && d.quality === "Extracted" && !live)
-        state.missing.push("No recognized fields in " + d.version);
+      const local = extractFacts(d, w.profile.custom);
+      if (local.length >= 200)
+        state.missing.push("Field limit reached. Review remaining text.");
+      if (
+        !w.demo &&
+        !local.length &&
+        d.quality === "Extracted" &&
+        (!live || process.env.LLM_LIVE !== "true")
+      )
+        state.missing.push(
+          "Unsupported layout or unknown fields in " + d.version,
+        );
       if (live)
         try {
           local.push(
-            ...(await modelFacts(d,call,async(title,detail)=>{await log(title,detail);if(title==="Model coverage incomplete")state.missing.push(title)},signal)).filter(
+            ...(
+              await modelFacts(
+                d,
+                call,
+                async (title, detail) => {
+                  await log(title, detail);
+                  if (title === "Model coverage incomplete")
+                    state.missing.push(title);
+                },
+                signal,
+              )
+            ).filter(
               (f) =>
                 !local.some(
                   (a) => a.field === f.field && a.normalized === f.normalized,
@@ -267,7 +321,8 @@ export async function investigate(id: string) {
         }
       facts.push(...local);
     }
-    await advance(id,"verifying");signal.throwIfAborted();
+    await advance(id, "verifying");
+    signal.throwIfAborted();
     if (
       !facts.some((f) => !["identifier", "issuer"].includes(f.field)) &&
       docs.size
@@ -276,6 +331,10 @@ export async function investigate(id: string) {
     if (!w.demo && [...docs.values()].some((d) => d.authority !== "Official"))
       state.missing.push("Source authority or tender ID requires review");
     if (!w.demo && docs.size) {
+      if (!w.tender)
+        state.missing.push(
+          "Confirm the project tender ID before relying on the results.",
+        );
       const originals = [...docs.values()].filter(
         (d) => d.version === "Original tender",
       );
@@ -287,11 +346,19 @@ export async function investigate(id: string) {
       if (issuers.size !== 1 || issuers.has(""))
         state.missing.push("Confirm the issuer across all documents");
       const amendments = [...docs.values()].flatMap(numbers);
+      if (new Set(amendments).size !== amendments.length)
+        state.missing.push(
+          "Conflicting amendment numbers. Confirm applicability.",
+        );
+      if (amendments.length && [...docs.values()].some((d) => !d.published))
+        state.missing.push(
+          "Confirm publication dates before applying amendments.",
+        );
       for (let n = 1; n < Math.max(0, ...amendments); n++)
         if (!amendments.includes(n))
           state.missing.push("Confirm amendment " + n);
     }
-    await advance(id,"comparing");
+    await advance(id, "comparing");
     const findings = compare(
       facts,
       w.items,
@@ -310,7 +377,7 @@ export async function investigate(id: string) {
       ? (await workspace(w.id, w.reviewed!)).docs.map((d) => d.id)
       : [];
     const summary: Summary = {
-      documents:[...docs.values()].map(d=>d.id),
+      documents: [...docs.values()].map((d) => d.id),
       references: await rows(
         sql`select document,target,resolved from document_references where run=${id}`,
       ),
@@ -331,8 +398,27 @@ export async function investigate(id: string) {
         : "completed";
     await db.transaction(async (tx) => {
       signal.throwIfAborted();
-      check((await tx.get<Run>(sql`select status from agent_runs where id=${id}`))?.status==="running","Investigation stopped");
-      await tx.run(sql`insert into snapshots values(${id},${json(w.profile)},${json(w.items)})`);
+      check(
+        (await tx.get<Run>(sql`select status from agent_runs where id=${id}`))
+          ?.status === "running",
+        "Investigation stopped",
+      );
+      const current = await tx.all<{ field: string; revision: number }>(
+        sql`select field,revision from checklist_items where project=${w.id}`,
+      );
+      check(
+        current.length === w.items.length &&
+          current.every((row) =>
+            w.items.some(
+              (item) =>
+                item.field === row.field && item.revision === row.revision,
+            ),
+          ),
+        "Checklist edited during investigation. Start a fresh run.",
+      );
+      await tx.run(
+        sql`insert into snapshots values(${id},${json(w.profile)},${json(w.items)})`,
+      );
       for (const f of facts) {
         await tx.run(
           sql`insert into extracted_facts values(${f.id},${id},${f.document},${f.field},${f.value},${f.normalized},${f.unit},${f.method})`,
@@ -366,15 +452,25 @@ export async function investigate(id: string) {
       );
     });
   } catch (e) {
-    if(control.signal.aborted||(await one<Run>(sql`select status from agent_runs where id=${id}`)).status==="cancelled")return;
+    if (
+      control.signal.aborted ||
+      (await one<Run>(sql`select status from agent_runs where id=${id}`))
+        .status === "cancelled"
+    )
+      return;
     await log(
       "Investigation failed",
-      signal.aborted?"Investigation timeout":e instanceof Problem
-        ? e.message
-        : "Document processing or storage failure",
+      signal.aborted
+        ? "Investigation timeout"
+        : e instanceof Problem
+          ? e.message
+          : "Document processing or storage failure",
     );
     await write(
       sql`update agent_runs set status='failed',updated=${Date.now()} where id=${id} and status='running'`,
     );
-  }finally{controllers.delete(id)}
+  } finally {
+    controllers.delete(id);
+    await closeRun(id, log);
+  }
 }

@@ -1,4 +1,4 @@
-import {cancel} from "../../../workflow";
+import { cancel } from "../../../workflow";
 import { after } from "next/server";
 import { readFileSync } from "node:fs";
 import { z } from "zod";
@@ -26,7 +26,7 @@ async function stream(req: Request, id: string) {
   const enc = new TextEncoder();
   let last = Number(req.headers.get("last-event-id") || 0),
     closed = false;
-  check(Number.isSafeInteger(last)&&last>=0,"Invalid event cursor",400);
+  check(Number.isSafeInteger(last) && last >= 0, "Invalid event cursor", 400);
   await one(sql`select id from agent_runs where id=${id}`);
   return new Response(
     new ReadableStream({
@@ -35,7 +35,10 @@ async function stream(req: Request, id: string) {
       },
       async start(ctrl) {
         try {
+          let heartbeat = 0;
           while (!closed && !req.signal.aborted) {
+            if (++heartbeat % 25 === 0)
+              ctrl.enqueue(enc.encode(": keepalive\n\n"));
             const run = await one<Run>(
               sql`select status,updated from agent_runs where id=${id}`,
             );
@@ -69,6 +72,20 @@ async function stream(req: Request, id: string) {
     },
   );
 }
+const windows = new Map<string, { reset: number; count: number }>();
+function allow(key: string, max: number) {
+  const now = Date.now();
+  let slot = windows.get(key);
+  if (!slot || slot.reset <= now) {
+    slot = { reset: now + 60000, count: 0 };
+    windows.set(key, slot);
+  }
+  check(
+    ++slot.count <= max,
+    "Workspace rate limit reached. Wait a minute and retry.",
+    429,
+  );
+}
 async function handler(
   req: Request,
   { params }: { params: Promise<{ path: string[] }> },
@@ -82,8 +99,16 @@ async function handler(
     if (id) z.string().uuid().parse(id);
     const get = m === "GET",
       post = m === "POST";
+    if (kind !== "health") allow(get ? "read" : "write", get ? 360 : 60);
+    if (!get && action === "documents") allow("pdf", 12);
+    if (!get && action === "investigate") allow("runs", 10);
     if (!get) {
       const origin = req.headers.get("origin");
+      check(
+        origin !== "null" && req.headers.get("sec-fetch-site") !== "cross-site",
+        "Cross-origin request refused",
+        403,
+      );
       check(
         !origin || new URL(origin).host === req.headers.get("host"),
         "Cross-origin request refused",
@@ -96,12 +121,19 @@ async function handler(
       );
       const size = Number(req.headers.get("content-length"));
       check(
-        size > 0 && size <= (action === "documents" ? limit : 64000),
+        !req.headers.get("transfer-encoding") &&
+          !req.headers.get("content-encoding") &&
+          Number.isSafeInteger(size) &&
+          size > 0 &&
+          size <= (action === "documents" ? limit : 64000),
         "Request size invalid",
         413,
       );
     }
-    if(kind==="health"&&get&&!id){await one(sql`select count(*) n from projects`);return ok({status:"ok"})}
+    if (kind === "health" && get && !id) {
+      await one(sql`select count(*) n from projects`);
+      return ok({ status: "ok" });
+    }
     if (kind === "projects") {
       if (!id && get) return ok(await listing());
       if (!id && post) return ok({ id: await create(await req.json()) }, 201);
@@ -136,6 +168,10 @@ async function handler(
       if (id && action === "documents" && post) {
         const p = await project(id);
         check(!p.demo, "Create a separate project for uploads");
+        const count = await one<{ n: number }>(
+          sql`select count(*) n from documents where project=${id}`,
+        );
+        check(count.n < 25, "Project document limit reached");
         const d = await savePdf(
           p,
           Buffer.from(await req.arrayBuffer()),
@@ -163,9 +199,10 @@ async function handler(
         const { run } = z
           .object({ run: z.string().uuid() })
           .parse(await req.json());
-        await write(
+        const saved = await write(
           sql`update projects set reviewed=${run} where id=${id} and exists(select 1 from agent_runs where id=${run} and project=${id} and summary is not null)`,
         );
+        check(saved.rowsAffected, "Investigation unavailable for review", 404);
         return ok(true);
       }
       if (id && action === "investigate" && post) {
@@ -187,7 +224,10 @@ async function handler(
             id,
           ),
         );
-      if(post&&action==="cancel"){await cancel(id);return ok(true)}
+      if (post && action === "cancel") {
+        await cancel(id);
+        return ok(true);
+      }
       if (post && action === "resume") {
         await resume(id);
         after(() => investigate(id));
@@ -200,13 +240,21 @@ async function handler(
       post &&
       (action === "approve" || action === "reject")
     ) {
-      const {project,notes,rationale}=z.object({project:z.string().uuid(),notes:z.string().trim().max(1500).default(""),rationale:z.string().trim().max(500).default("")}).strict()
+      const { project, notes, rationale } = z
+        .object({
+          project: z.string().uuid(),
+          notes: z.string().trim().max(1500).default(""),
+          rationale: z.string().trim().max(500).default(""),
+        })
+        .strict()
         .parse(await req.json());
       return ok(
         await decide(
           id,
           project,
-          action === "approve" ? "approved" : "rejected",notes,rationale,
+          action === "approve" ? "approved" : "rejected",
+          notes,
+          rationale,
         ),
       );
     }

@@ -8,3 +8,10 @@ docs
 *.db*
 *.tsbuildinfo
 test-results
+.agents
+.codex
+.aws
+.github
+*.pem
+*.key
+*.sqlite

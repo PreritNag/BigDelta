@@ -15,7 +15,10 @@ export default function Graph({
   open: (f: Finding) => void;
 }) {
   const [filter, set] = useState("");
-  const [team,setTeam]=useState(""),[risk,setRisk]=useState(""),[changed,setChanged]=useState(false),[selected,pick]=useState("");
+  const [team, setTeam] = useState(""),
+    [risk, setRisk] = useState(""),
+    [changed, setChanged] = useState(false),
+    [selected, pick] = useState("");
   const nodes: Node[] = [],
     edges: Edge[] = [];
   const findings = w.summary?.findings || [];
@@ -40,7 +43,8 @@ export default function Graph({
             </>
           ),
         },
-        className: "graphNode layer" + x + (selected===f.field?" emphasis":""),
+        className:
+          "graphNode layer" + x + (selected === f.field ? " emphasis" : ""),
       });
   };
   const link = (source: string, target: string, label: string) => {
@@ -57,12 +61,21 @@ export default function Graph({
       });
   };
   findings
-    .filter(f=>(!filter||f.field===filter)&&(!team||f.owner===team)&&(!risk||f.severity===risk)&&(!changed||["Changed","Removed","Added","Outdated company draft"].includes(f.kind)))
+    .filter(
+      (f) =>
+        (!filter || f.field === filter) &&
+        (!team || f.owner === team) &&
+        (!risk || f.severity === risk) &&
+        (!changed ||
+          ["Changed", "Removed", "Added", "Outdated company draft"].includes(
+            f.kind,
+          )),
+    )
     .forEach((f, y) => {
       const k = f.field;
-      add("project",-1,0,"Tender",w.tender||w.title,f);
+      add("project", -1, 0, "Tender", w.tender || w.title, f);
       add(k, 2, y, "Requirement", labels[k], f);
-      add(k + "i", 3, y, f.severity+" risk", f.action, f);
+      add(k + "i", 3, y, f.severity + " risk", f.action, f);
       add(
         k + "c",
         4,
@@ -79,13 +92,14 @@ export default function Graph({
         w.items.find((i) => i.field === k)?.status || "Review",
         f,
       );
-      add(k+"a",6,y,"Next action",f.action,f);link(k+"t",k+"a","requires");
+      add(k + "a", 6, y, "Next action", f.action, f);
+      link(k + "t", k + "a", "requires");
       link(k, k + "i", "affects");
       link(k + "i", k + "c", "affects");
       link(k + "c", k + "t", "review");
       const h = f.history.at(-1);
       if (!h) return;
-      add(k + "e", 1, y, "Evidence · p. "+h.page,h.clause||h.version, f);
+      add(k + "e", 1, y, "Evidence · p. " + h.page, h.clause || h.version, f);
       link(k + "e", k, "supports");
       for (const e of f.history) {
         add(
@@ -96,7 +110,7 @@ export default function Graph({
           e.version,
           f,
         );
-        link("project",e.document,"source");
+        link("project", e.document, "source");
         if (e.document === h.document) link(e.document, k + "e", "modifies");
         else link(e.document, k, "original");
       }
@@ -120,31 +134,71 @@ export default function Graph({
   }
   return (
     <>
-      <div className="graphFilters"><select
-        aria-label="Filter graph"
-        value={filter}
-        onChange={(e) => set(e.target.value)}
-      >
-        <option value="">All requirements</option>
-        {findings.map((f) => (
-          <option key={f.field} value={f.field}>
-            {labels[f.field]}
-          </option>
-        ))}
-      </select>
-      <select aria-label="Department" value={team} onChange={e=>setTeam(e.target.value)}><option value="">All departments</option>{[...new Set(findings.map(f=>f.owner))].map(v=><option key={v}>{v}</option>)}</select>
-      <select aria-label="Severity" value={risk} onChange={e=>setRisk(e.target.value)}><option value="">All risks</option>{[...new Set(findings.map(f=>f.severity))].map(v=><option key={v}>{v}</option>)}</select>
-      <label><input type="checkbox" checked={changed} onChange={e=>setChanged(e.target.checked)}/> Changed only</label></div>
-      {!nodes.length&&<p className="pad">No paths match these filters.</p>}
+      <div className="graphFilters">
+        <select
+          aria-label="Filter graph"
+          value={filter}
+          onChange={(e) => set(e.target.value)}
+        >
+          <option value="">All requirements</option>
+          {findings.map((f) => (
+            <option key={f.field} value={f.field}>
+              {labels[f.field]}
+            </option>
+          ))}
+        </select>
+        <select
+          aria-label="Department"
+          value={team}
+          onChange={(e) => setTeam(e.target.value)}
+        >
+          <option value="">All departments</option>
+          {[...new Set(findings.map((f) => f.owner))].map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+        <select
+          aria-label="Severity"
+          value={risk}
+          onChange={(e) => setRisk(e.target.value)}
+        >
+          <option value="">All risks</option>
+          {[...new Set(findings.map((f) => f.severity))].map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+        <label>
+          <input
+            type="checkbox"
+            checked={changed}
+            onChange={(e) => setChanged(e.target.checked)}
+          />{" "}
+          Changed only
+        </label>
+      </div>
+      {!nodes.length && <p className="pad">No paths match these filters.</p>}
       <div className="graph">
         <ReactFlow
-          key={[filter,team,risk,changed].join("-")}
+          key={[filter, team, risk, changed].join("-")}
           nodes={nodes}
-          edges={edges.map(e=>selected&&[e.source,e.target].some(id=>nodes.find(n=>n.id===id&&(n.data.f as Finding).field===selected))?{...e,style:{stroke:"#097461",strokeWidth:3}}:e)}
+          edges={edges.map((e) =>
+            selected &&
+            [e.source, e.target].some((id) =>
+              nodes.find(
+                (n) => n.id === id && (n.data.f as Finding).field === selected,
+              ),
+            )
+              ? { ...e, style: { stroke: "#097461", strokeWidth: 3 } }
+              : e,
+          )}
           fitView
           nodesDraggable={false}
           nodesConnectable={false}
-          onNodeClick={(_,n)=>{const f=n.data.f as Finding;pick(f.field);open(f)}}
+          onNodeClick={(_, n) => {
+            const f = n.data.f as Finding;
+            pick(f.field);
+            open(f);
+          }}
         >
           <Background />
           <Controls showInteractive={false} />

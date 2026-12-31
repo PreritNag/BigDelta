@@ -1,4 +1,4 @@
-import {historical} from "./historical";
+import { historical } from "./historical";
 import {
   labels,
   fields,
@@ -10,8 +10,29 @@ import {
   type Profile,
 } from "./model";
 export function normalize(value: string) {
-  const month=value.match(/^(\d\d)-([a-z]{3})-(\d{4}) (\d\d):(\d\d) (AM|PM)$/i);
- if(month){const m="jan feb mar apr may jun jul aug sep oct nov dec".split(" ").indexOf(month[2].toLowerCase())+1;if(m)return month[3]+"-"+String(m).padStart(2,"0")+"-"+month[1]+" "+String(Number(month[4])%12+(month[6].toUpperCase()==="PM"?12:0)).padStart(2,"0")+":"+month[5]}
+  const month = value.match(
+    /^(\d\d)-([a-z]{3})-(\d{4}) (\d\d):(\d\d) (AM|PM)$/i,
+  );
+  if (month) {
+    const m =
+      "jan feb mar apr may jun jul aug sep oct nov dec"
+        .split(" ")
+        .indexOf(month[2].toLowerCase()) + 1;
+    if (m)
+      return (
+        month[3] +
+        "-" +
+        String(m).padStart(2, "0") +
+        "-" +
+        month[1] +
+        " " +
+        String(
+          (Number(month[4]) % 12) + (month[6].toUpperCase() === "PM" ? 12 : 0),
+        ).padStart(2, "0") +
+        ":" +
+        month[5]
+      );
+  }
   const v = value.trim().toLowerCase().replace(/\s+/g, " ");
   const date = v.match(
     /^(\d{1,2})[.-](\d{1,2})[.-](\d{4})(?: (?:till )?(\d\d):?(\d\d)(?::00| hours)?)?$/,
@@ -68,15 +89,20 @@ export function makeFact(
         ? unit === "INR"
         : /^(deadline|opening)$/.test(field) &&
           /^\d{4}-\d\d-\d\d [0-2]\d:[0-5]\d$/.test(normalized);
-  const removal=/^(?:removed|withdrawn|deleted)$/i.test(value)&&rank>0;
- const validDate=!["deadline","opening"].includes(field)||(!Number.isNaN(Date.parse(normalized.replace(" ","T")+"Z"))&&new Date(normalized.replace(" ","T")+"Z").toISOString().slice(0,16)===normalized.replace(" ","T"));
+  const removal = /^(?:removed|withdrawn|deleted)$/i.test(value) && rank > 0;
+  const validDate =
+    !["deadline", "opening"].includes(field) ||
+    (!Number.isNaN(Date.parse(normalized.replace(" ", "T") + "Z")) &&
+      new Date(normalized.replace(" ", "T") + "Z")
+        .toISOString()
+        .slice(0, 16) === normalized.replace(" ", "T"));
   const trusted =
     d.quality === "Extracted" &&
     ((method === "Reviewed clause" && d.authority === "Official fixture") ||
       (method === "Label match" &&
         d.authority === "Official" &&
         explicit &&
-        ((simple&&validDate)||removal)));
+        ((simple && validDate) || removal)));
   return {
     id: crypto.randomUUID(),
     document: d.id,
@@ -87,17 +113,19 @@ export function makeFact(
     excerpt,
     rank,
     source: d.source,
-    version: d.version,published:d.published,issuer:d.issuer,
+    version: d.version,
+    published: d.published,
+    issuer: d.issuer,
     page,
     method,
     clause,
     status: !valid ? "Unverified" : trusted ? "Verified" : "Needs review",
   };
 }
-export function extractFacts(d:DocumentData,custom=""){
- const out:Fact[]=[];
- if(d.authority==="Official fixture")return historical(d,makeFact);
- const rank = Number(d.version.match(/\d+/)?.[0] || 0);
+export function extractFacts(d: DocumentData, custom = "") {
+  const out: Fact[] = [];
+  if (d.authority === "Official fixture") return historical(d, makeFact);
+  const rank = Number(d.version.match(/\d+/)?.[0] || 0);
   const aliases: Partial<Record<Field, string>> = {
     deadline: "bid end date|submission deadline|bid submission end date",
     emd: "EMD(?: amount)?",
@@ -106,19 +134,49 @@ export function extractFacts(d:DocumentData,custom=""){
     issuer: "issuer",
     opening: "opening date",
     payment: "payment trigger",
-    fees: "tender fee",duration:"period of work",experience:"prior experience",sla:"SLA",security:"performance guarantee",penalty:"penalty",custom:custom.trim().slice(0,80).replace(/[.*+?^$()|[\]\\{}]/g,"\\$&"),
+    fees: "tender fee",
+    duration: "period of work",
+    experience: "prior experience",
+    sla: "SLA",
+    security: "performance guarantee",
+    penalty: "penalty",
+    custom: custom
+      .trim()
+      .slice(0, 80)
+      .replace(/[.*+?^$()|[\]\\{}]/g, "\\$&"),
   };
   d.pages.forEach((page, i) => {
-    const tables:[Field,RegExp][]=[
-     ["identifier",/\bTender ID\s+(\d{4}_[A-Z]+_\d+_\d+)/gi],
-     ["fees",/\bTender Fee in\s+(₹\s*[\d,]+(?:\.\d+)?)/gi],
-     ["emd",/\bEMD Amount in\s+(₹\s*[\d,]+(?:\.\d+)?)/gi],
-     ["deadline",/\bBid Submission End Date\s+(\d\d-[a-z]{3}-\d{4} \d\d:\d\d [AP]M)/gi],
-     ["opening",/\bBid Opening Date\s+(\d\d-[a-z]{3}-\d{4} \d\d:\d\d [AP]M)/gi],
-     ["duration",/\bPeriod Of Work\(Days\)\s+(\d+)\b/gi],
-     ["issuer",/\bTender Inviting Authority Name (.{2,100}?) Address /gi]
-    ]
-    for(const [field,re] of tables)for(const m of page.matchAll(re))if(out.length<200)out.push(makeFact(d,field,m[1],i+1,m[0].trim(),rank,field==="duration"?"Period of work in days":"Tender details"))
+    const tables: [Field, RegExp][] = [
+      ["identifier", /\bTender ID\s+(\d{4}_[A-Z]+_\d+_\d+)/gi],
+      ["fees", /\bTender Fee in\s+(₹\s*[\d,]+(?:\.\d+)?)/gi],
+      ["emd", /\bEMD Amount in\s+(₹\s*[\d,]+(?:\.\d+)?)/gi],
+      [
+        "deadline",
+        /\bBid Submission End Date\s+(\d\d-[a-z]{3}-\d{4} \d\d:\d\d [AP]M)/gi,
+      ],
+      [
+        "opening",
+        /\bBid Opening Date\s+(\d\d-[a-z]{3}-\d{4} \d\d:\d\d [AP]M)/gi,
+      ],
+      ["duration", /\bPeriod Of Work\(Days\)\s+(\d+)\b/gi],
+      ["issuer", /\bTender Inviting Authority Name (.{2,100}?) Address /gi],
+    ];
+    for (const [field, re] of tables)
+      for (const m of page.matchAll(re))
+        if (out.length < 200)
+          out.push(
+            makeFact(
+              d,
+              field,
+              m[1],
+              i + 1,
+              m[0].trim(),
+              rank,
+              field === "duration"
+                ? "Period of work in days"
+                : "Tender details",
+            ),
+          );
     for (const field of fields) {
       const re = new RegExp(
         "\\b(?:" +
@@ -129,11 +187,41 @@ export function extractFacts(d:DocumentData,custom=""){
         "gi",
       );
       for (const m of page.matchAll(re))
-        if (out.length < 200)
-          out.push(makeFact(d,field==="emd"&&/\b(?:submit|upload|attach|send)\b/i.test(m[1])?"instructions":field,m[1].trim(),i+1,m[0],rank,page.slice(Math.max(0,m.index!-50),m.index).match(/(?:clause|section)\s+[\d.]+\s*$/i)?.[0].trim()||""));
+        if (out.length < 200) {
+          const added =
+            /\b(?:added|new)\s*$/i.exec(
+              page.slice(Math.max(0, m.index! - 16), m.index),
+            )?.[0] || "";
+          out.push(
+            makeFact(
+              d,
+              field === "emd" && /\b(?:submit|upload|attach|send)\b/i.test(m[1])
+                ? "instructions"
+                : field,
+              m[1].trim(),
+              i + 1,
+              added + m[0],
+              rank,
+              page
+                .slice(Math.max(0, m.index! - 50), m.index)
+                .match(/(?:clause|section)\s+[\d.]+\s*$/i)?.[0]
+                .trim() || "",
+            ),
+          );
+        }
     }
   });
-  return out.filter((f,i)=>!out.slice(0,i).some(g=>f.field===g.field&&f.excerpt===g.excerpt&&f.clause===g.clause));
+  return out.filter(
+    (f, i) =>
+      !out
+        .slice(0, i)
+        .some(
+          (g) =>
+            f.field === g.field &&
+            f.excerpt === g.excerpt &&
+            f.clause === g.clause,
+        ),
+  );
 }
 export function equivalent(field: Field, a: string, b: string) {
   if (!a || !b) return false;
@@ -145,7 +233,10 @@ export function equivalent(field: Field, a: string, b: string) {
       b.includes("Cert-IN"))
   );
 }
-function dateValue(s:string){const v=normalize(s);return Date.parse(/^\d{4}/.test(v)?v:s)}
+function dateValue(s: string) {
+  const v = normalize(s);
+  return Date.parse(/^\d{4}/.test(v) ? v : s);
+}
 export function compare(
   facts: Fact[],
   items: Item[],
@@ -169,9 +260,23 @@ export function compare(
         item = items.find((i) => i.field === field);
       const draft = item?.value || "",
         original = first?.rank === 0 ? first.value : "";
-      const prior=history.filter(h=>h.rank<(last?.rank??0)).at(-1);
+      const prior = history.filter((h) => h.rank < (last?.rank ?? 0)).at(-1);
       const conflict =
-        new Set(history.map(h=>h.issuer?.trim().toLowerCase()).filter(Boolean)).size>1||history.some((h,i)=>{const p=history[i-1];return p&&h.rank>p.rank&&h.published&&p.published&&dateValue(h.published)<dateValue(p.published)})|| (last?.method!=="Reviewed clause"&&new Set(history.map(h=>h.clause).filter(Boolean)).size>1)||
+        new Set(
+          history.map((h) => h.issuer?.trim().toLowerCase()).filter(Boolean),
+        ).size > 1 ||
+        history.some((h, i) => {
+          const p = history[i - 1];
+          return (
+            p &&
+            h.rank > p.rank &&
+            h.published &&
+            p.published &&
+            dateValue(h.published) < dateValue(p.published)
+          );
+        }) ||
+        (last?.method !== "Reviewed clause" &&
+          new Set(history.map((h) => h.clause).filter(Boolean)).size > 1) ||
         new Set(
           history.filter((f) => f.rank === last?.rank).map((f) => f.normalized),
         ).size > 1;
@@ -181,51 +286,81 @@ export function compare(
           : conflict ||
               incomplete ||
               history.some((h) => h.status !== "Verified") ||
-              (!history.some((h) => h.rank === 0) && last.method !== "Reviewed clause"&&!/\b(?:added|new)\b/i.test(last.excerpt))
+              (!history.some((h) => h.rank === 0) &&
+                last.method !== "Reviewed clause" &&
+                !/\b(?:added|new)\b/i.test(last.excerpt))
             ? "Needs review"
             : "Verified";
       const effective = conflict ? "" : last?.value || "";
       const outdated = draft && !equivalent(field, draft, effective);
-      const kind = conflict
-        ? "Conflicting"
-        : status !== "Verified"
-          ? "Unresolved"
-          : /^(removed|withdrawn|deleted)$/i.test(effective)
-            ? "Removed"
-            : !original
-              ? "Added"
-              : outdated
-                ? "Outdated company draft"
-                : normalize(original) !== normalize(effective)
-                  ? "Changed"
-                  : "Unchanged";
-      const owner = ["warranty","penalty","duration"].includes(field)?"Legal":["sla","deliverables"].includes(field)?"Operations":["turnover","experience","eligibility"].includes(field)?"Management":["scope", "technical", "implementation"].includes(field)
-        ? "Engineering"
-        : ["payment", "emd", "fees", "financial","security"].includes(field)
-          ? "Finance"
-          : ["audit", "certifications","declarations","compliance","documents"].includes(field)
-            ? "Compliance"
-            : "Procurement";
-      const blocker = status !== "Verified" || !item?.done || !draft || !!outdated;
+      const kind = !history.length
+        ? "Unknown"
+        : conflict
+          ? "Conflicting"
+          : status !== "Verified"
+            ? last?.status === "Needs review"
+              ? "Needs review"
+              : "Unresolved"
+            : /^(removed|withdrawn|deleted)$/i.test(effective)
+              ? "Removed"
+              : !original
+                ? "Added"
+                : outdated
+                  ? "Outdated company draft"
+                  : normalize(original) !== normalize(effective)
+                    ? "Changed"
+                    : "Unchanged";
+      const owner = ["warranty", "penalty", "duration"].includes(field)
+        ? "Legal"
+        : ["sla", "deliverables"].includes(field)
+          ? "Operations"
+          : ["turnover", "experience", "eligibility"].includes(field)
+            ? "Management"
+            : ["scope", "technical", "implementation"].includes(field)
+              ? "Engineering"
+              : ["payment", "emd", "fees", "financial", "security"].includes(
+                    field,
+                  )
+                ? "Finance"
+                : [
+                      "audit",
+                      "certifications",
+                      "declarations",
+                      "compliance",
+                      "documents",
+                    ].includes(field)
+                  ? "Compliance"
+                  : "Procurement";
+      const blocker =
+        status !== "Verified" || !item?.done || !draft || !!outdated;
       const old = previous.find((f) => f.field === field);
       const context =
-        field==="experience"?profile.experience:field==="turnover"?profile.turnover:field==="documents"?profile.documents:field==="deliverables"?profile.resources:
-        field === "financial"
-          ? profile.turnover
-          : field === "certifications"
-            ? profile.certifications
-            : field === "technical"
-              ? profile.experience
-              : field === "scope"
-                ? profile.technical
-                : field === "payment"
-                  ? profile.financial
-                  : "";
+        field === "experience"
+          ? profile.experience
+          : field === "turnover"
+            ? profile.turnover
+            : field === "documents"
+              ? profile.documents
+              : field === "deliverables"
+                ? profile.resources
+                : field === "financial"
+                  ? profile.turnover
+                  : field === "certifications"
+                    ? profile.certifications
+                    : field === "technical"
+                      ? profile.experience
+                      : field === "scope"
+                        ? profile.technical
+                        : field === "payment"
+                          ? profile.financial
+                          : "";
       let impact = context
         ? "Company record · " + context
         : "Review with " + owner.toLowerCase();
       if (
         field === "scope" &&
+        first?.unit === "use cases" &&
+        last?.unit === "use cases" &&
         status === "Verified" &&
         parseInt(original) > parseInt(effective)
       )
@@ -242,9 +377,39 @@ export function compare(
       )
         impact =
           "The original schedule and clause disagree. Corrigendum 1 aligned both dates before the second extension.";
-      const severity=conflict?"Critical":status!=="Verified"?"Unknown":!blocker?"Low":["deadline","deposit","emd","security"].includes(field)?"Critical":outdated?"High":"Medium";
- const rationale=conflict?"Evidence conflicts. Confirm the applicable clause with the issuer.":status!=="Verified"?"Insufficient verified evidence.":!blocker?"Checklist matches and review is complete.":severity==="Critical"?"Unresolved timing or deposit condition may prevent submission.":outdated?"The company entry disagrees with the effective term.":"Required work is incomplete.";
- const financialImpact=status==="Verified"&&last?.unit==="INR"&&first.unit==="INR"?"Nominal change INR "+(Number(last.normalized.slice(4))-Number(first.normalized.slice(4))):owner==="Finance"?"Validate the payment and cash-flow assumptions. "+(profile.constraints||""):"No quantified exposure.";
+      const severity = conflict
+        ? "Critical"
+        : status !== "Verified"
+          ? "Unknown"
+          : !blocker
+            ? "Low"
+            : ["deadline", "deposit", "emd", "security"].includes(field)
+              ? "Critical"
+              : outdated
+                ? "High"
+                : "Medium";
+      const rationale = conflict
+        ? "Evidence conflicts. Confirm the applicable clause with the issuer."
+        : status !== "Verified"
+          ? "Insufficient verified evidence."
+          : !blocker
+            ? "Checklist matches and review is complete."
+            : severity === "Critical"
+              ? "Unresolved timing or deposit condition may prevent submission."
+              : outdated
+                ? "The company entry disagrees with the effective term."
+                : "Required work is incomplete.";
+      const financialImpact =
+        status === "Verified" && last?.unit === "INR" && first.unit === "INR"
+          ? "Nominal change INR " +
+            (Number(last.normalized.slice(4)) -
+              Number(first.normalized.slice(4)))
+          : owner === "Finance"
+            ? "Validate the payment and cash-flow assumptions. " +
+              (profile.constraints || "")
+            : "No quantified exposure.";
+      if (profile.owners && blocker)
+        impact += " Owner directory · " + profile.owners;
       return {
         field,
         history,
@@ -256,7 +421,14 @@ export function compare(
         kind,
         owner,
         blocker,
-        severity,rationale,previousValue:prior?.value||"",urgency:blocker?"Resolve before submission":"Monitor amendments",financialImpact,complianceImpact:blocker?"Confirm conformity and record completion.":"Retain supporting evidence.",
+        severity,
+        rationale,
+        previousValue: prior?.value || "",
+        urgency: blocker ? "Resolve before submission" : "Monitor amendments",
+        financialImpact,
+        complianceImpact: blocker
+          ? "Confirm conformity and record completion."
+          : "Retain supporting evidence.",
         action:
           status !== "Verified"
             ? "Resolve evidence"
@@ -296,10 +468,16 @@ export function readiness(findings: Finding[], items: Item[]) {
     missing,
     outdated,
     pending,
-    unresolved,verified:total-unresolved,conflicting:findings.filter(f=>f.kind==="Conflicting").length,
+    unresolved,
+    verified: total - unresolved,
+    conflicting: findings.filter((f) => f.kind === "Conflicting").length,
     unknown: unresolved,
     blockers,
     percent: total ? Math.round((100 * satisfied) / total) : null,
-    status: !total ? "No assessment" : blockers ? "Blocked" : "Ready",
+    status: !total
+      ? "No assessment"
+      : blockers
+        ? "Blocked"
+        : "Assessed work complete",
   };
 }

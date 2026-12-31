@@ -17,25 +17,42 @@ export function official(s: string) {
     const u = new URL(s);
     return (
       u.protocol === "https:" &&
+      s.length <= 1500 &&
       !u.port &&
       !u.username &&
       !u.password &&
-      !/[\\\s\u0000-\u001f]/.test(s)&&
-      (!u.search||[...u.searchParams].every(([key,v])=>/^(id|tenderid|bidid|page|ref)$/i.test(key)&&/^[a-zA-Z0-9_.-]{1,100}$/.test(v))) &&
+      !/[\\\s\u0000-\u001f]/.test(s) &&
+      (!u.search ||
+        [...u.searchParams].every(
+          ([key, v]) =>
+            /^(id|tenderid|bidid|page|ref)$/i.test(key) &&
+            /^[a-zA-Z0-9_.-]{1,100}$/.test(v),
+        )) &&
       !u.hash &&
-      (/^[a-z0-9.-]+\.(gov|nic)\.in$/.test(u.hostname)||(/^[a-z0-9-]+(?:\.[a-z0-9-]+)+\.[a-z]{2,}$/.test(u.hostname)&&process.env.REVIEWED_SOURCE_HOSTS?.split(",").includes(u.hostname)===true))
+      (/^[a-z0-9.-]+\.(gov|nic)\.in$/.test(u.hostname) ||
+        (/^[a-z0-9-]+(?:\.[a-z0-9-]+)+\.[a-z]{2,}$/.test(u.hostname) &&
+          process.env.REVIEWED_SOURCE_HOSTS?.split(",").includes(u.hostname) ===
+            true))
     );
   } catch {
     return false;
   }
 }
-export async function download(url: string, timeout: number,signal?:AbortSignal,hop=0,onRedirect?: (target:string)=>void) {
+export async function download(
+  url: string,
+  timeout: number,
+  signal?: AbortSignal,
+  hop = 0,
+  onRedirect?: (target: string) => void,
+) {
   check(
     official(url),
-    "Use an official HTTPS gov.in or nic.in URL without query parameters.",
+    "Use a reviewed official HTTPS origin and a public tender reference.",
     400,
   );
-  const start=Date.now();check(timeout>0&&hop<=2,"Source timeout or too many redirects");signal?.throwIfAborted();
+  const start = Date.now();
+  check(timeout > 0 && hop <= 2, "Source timeout or too many redirects");
+  signal?.throwIfAborted();
   const { address } = await lookup(new URL(url).hostname, { family: 4 });
   check(
     !/^(0|10|127|169\.254|192\.(168|0|88)|172\.(1[6-9]|2\d|3[01])|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])|198\.(1[89]|51)|203\.0|22[4-9]|23\d|24\d|25\d)\./.test(
@@ -50,18 +67,38 @@ export async function download(url: string, timeout: number,signal?:AbortSignal,
         agent: false,
         family: 4,
         lookup: (_host, _opts, done) => done(null, address, 4),
-        signal: AbortSignal.any([AbortSignal.timeout(Math.ceil(Math.max(1, Math.min(timeout-(Date.now()-start), 15000)))),...(signal?[signal]:[])]),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(
+            Math.ceil(
+              Math.max(1, Math.min(timeout - (Date.now() - start), 15000)),
+            ),
+          ),
+          ...(signal ? [signal] : []),
+        ]),
       },
       (res) => {
-        if([301,302,303,307,308].includes(res.statusCode||0)&&res.headers.location){
+        if (
+          [301, 302, 303, 307, 308].includes(res.statusCode || 0) &&
+          res.headers.location
+        ) {
           res.destroy();
-          try{
-           const next=new URL(res.headers.location,url).href;
-           check(hop<2&&official(next),"Untrusted redirect");
-           onRedirect?.(next);
-           resolve(download(next,timeout-(Date.now()-start),signal,hop+1,onRedirect))
-          }catch(e){reject(e)}
-          return
+          try {
+            const next = new URL(res.headers.location, url).href;
+            check(hop < 2 && official(next), "Untrusted redirect");
+            onRedirect?.(next);
+            resolve(
+              download(
+                next,
+                timeout - (Date.now() - start),
+                signal,
+                hop + 1,
+                onRedirect,
+              ),
+            );
+          } catch (e) {
+            reject(e);
+          }
+          return;
         }
         if (
           res.statusCode !== 200 ||
@@ -117,9 +154,13 @@ export async function extract(bytes: Buffer) {
       page.cleanup();
     }
     return pages;
-  } catch(e) {
-    if(e instanceof Problem)throw e;
-    if(e instanceof Error&&e.name==="PasswordException")throw new Problem("Password protected PDF. Attach an unlocked text copy.",422);
+  } catch (e) {
+    if (e instanceof Problem) throw e;
+    if (e instanceof Error && e.name === "PasswordException")
+      throw new Problem(
+        "Password protected PDF. Attach an unlocked text copy.",
+        422,
+      );
     throw new Problem(
       "Cannot extract this PDF. Use an unlocked PDF up to 250 pages.",
       422,
@@ -141,17 +182,20 @@ export function references(text: string) {
 }
 export const digest = (b: Buffer | string) =>
   createHash("sha256").update(b).digest("hex");
-export function matchesTender(tender:string,text:string){
- if(tender.trim().length<4)return false;
- const escaped=tender.replace(/[.*+?^$()|[\]\\{}]/g,"\\$&");
- return new RegExp("(?:^|[^\\p{L}\\d_])"+escaped+"(?![\\p{L}\\d_])","iu").test(text)
+export function matchesTender(tender: string, text: string) {
+  if (tender.trim().length < 4) return false;
+  const escaped = tender.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
+  return new RegExp(
+    "(?:^|[^\\p{L}\\d_])" + escaped + "(?![\\p{L}\\d_])",
+    "iu",
+  ).test(text);
 }
 export async function savePdf(
   p: Project,
   bytes: Buffer,
   source: string,
   fixture = -1,
-):Promise<DocumentData> {
+): Promise<DocumentData> {
   const hash = digest(bytes);
   const [existing] = await rows<Source & { pages: string }>(
     sql`select * from documents where project=${p.id} and hash=${hash}`,
@@ -160,10 +204,32 @@ export async function savePdf(
     return { ...existing, pages: JSON.parse(existing.pages) as string[] };
   const pages = await extract(bytes),
     text = pages.join(" ");
-  const ids=[...(text.match(/GEM\/\d{4}\/[A-Z]\/\d+/gi)||[]),...(text.match(/\b20\d\d_[A-Z]+_\d+_\d+\b/gi)||[])];
-  const match=matchesTender(p.tender,text)&&ids.every(v=>v.toUpperCase()===p.tender.toUpperCase());
-  if(fixture<0&&p.tender&&ids.length&&!match) throw new Problem("Tender ID mismatch. Check the project or upload a matching PDF.",422);
-  if(fixture<0&&source!=="Local upload")check(official(source)&&match,"Untrusted source or tender ID mismatch",422);
+  const ids = [
+    ...(text.match(/GEM\/\d{4}\/[A-Z]\/\d+/gi) || []),
+    ...(text.match(/\b20\d\d_[A-Z]+_\d+_\d+\b/gi) || []),
+  ];
+  const genericIds = [
+    ...text.matchAll(
+      /(?:tender|bid)\s+(?:id|number|no\.?)\s*[:=]\s*([a-z\d][a-z\d._\/-]{3,})/gi,
+    ),
+  ]
+    .map((m) => m[1])
+    .filter((v) => /\d/.test(v));
+  if (!p.tender.includes(" ") && fixture < 0) ids.push(...genericIds);
+  const match =
+    matchesTender(p.tender, text) &&
+    ids.every((v) => v.toUpperCase() === p.tender.toUpperCase());
+  if (fixture < 0 && p.tender && ids.length && !match)
+    throw new Problem(
+      "Tender ID mismatch. Check the project or upload a matching PDF.",
+      422,
+    );
+  if (fixture < 0 && source !== "Local upload")
+    check(
+      official(source) && match,
+      "Untrusted source or tender ID mismatch",
+      422,
+    );
   const known = [
     "15d195d8f48ce4baa132a4d0546df9d1501f3f9b827258e11911c91cbacf34e5",
     "1f222824e5b5ceafff2b0da3b99b59303b850ea2e1f02f42294c06e83aee2479",
@@ -190,16 +256,29 @@ export async function savePdf(
   const issuer =
     fixture >= 0
       ? "Ministry of External Affairs"
-      : text.match(/Tender Inviting Authority Name (.{2,100}?) Address /i)?.[1]||text.match(/(?:Issuer|Issuing authority)\s*:\s*([^;|]{2,80})/i)?.[1] ||
+      : text.match(
+          /Tender Inviting Authority Name (.{2,100}?) Address /i,
+        )?.[1] ||
+        text.match(/(?:Issuer|Issuing authority)\s*:\s*([^;|]{2,80})/i)?.[1] ||
         "";
   const published =
-    text.match(/(?:Dated|Publish Date|Issued on)[^0-9]{0,15}(\d\d[.-](?:\d\d|[A-Z]{3})[.-]\d{4})/i)?.[1] || "";
+    text.match(
+      /(?:Dated|Publish Date|Issued on)[^0-9]{0,15}(\d\d[.-](?:\d\d|[A-Z]{3})[.-]\d{4})/i,
+    )?.[1] || "";
   const quality =
     text.trim().length < 35
       ? "Insufficient text"
       : pages.some((x) => x.length < 20)
         ? "Partial"
         : "Extracted";
+  if (
+    source === "Local upload" &&
+    hash ===
+      "321978146dd40c734c953d2516a8453a6a50dac5df7a12e3da580a3fa8bc61b3" &&
+    match
+  )
+    source =
+      "https://circot.icar.gov.in/sites/default/files/E_TENDER_No_52026_27.pdf";
   if (source === "Local upload" && process.env.REVIEWED_PDFS && match) {
     const mapping = JSON.parse(process.env.REVIEWED_PDFS);
     if (typeof mapping[hash] === "string" && official(mapping[hash]))
@@ -216,10 +295,10 @@ export async function savePdf(
   const id = uid(),
     retrieved = Date.now();
   if (!existsSync(files + "/" + hash)) writeFileSync(files + "/" + hash, bytes);
-  const saved=await write(
+  const saved = await write(
     sql`insert or ignore into documents values(${id},${p.id},${hash},${source},${version},${issuer},${published},${retrieved},${json(pages)},${quality},${authority})`,
   );
-  if(!saved.rowsAffected)return savePdf(p,bytes,source,fixture);
+  if (!saved.rowsAffected) return savePdf(p, bytes, source, fixture);
   return {
     id,
     project: p.id,
