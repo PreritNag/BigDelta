@@ -54,7 +54,7 @@ export async function savePdf(p:Project,bytes:Buffer,source:string,fixture=-1){
  const match=!!p.tender&&text.toUpperCase().includes(p.tender.toUpperCase())&&(!ids.length||ids.every(v=>v.toUpperCase()===p.tender.toUpperCase()))
  if(fixture>=0)check(p.tender===golden&&match,'Fixture does not match tender')
  const heading=text.slice(0,350)
- const amendment=heading.match(/(corrigendum|amendment)\s*(?:no\.?)?\s*[-–:#]?\s*(\d+)/i)
+ const amendment=heading.match(/^(?:page \d+ )?(corrigendum|amendment)\s*(?:no\.?)?\s*[-–:#]?\s*(\d+)/i)
  const version=['Original tender','Corrigendum 1','Corrigendum 2','GeM C3','GeM C6'][fixture]??(amendment?amendment[1]+' '+amendment[2]:heading.match(/pre-bid clarification|revised technical specification|revised financial requirement|attachment/i)?.[0]||'Original tender')
  const issuer=fixture>=0?'Ministry of External Affairs':text.match(/Issuer\s*:\s*([^;|]{2,80})/i)?.[1]||''
  const published=text.match(/Dated[^0-9]{0,22}(\d\d[.-]\d\d[.-]\d{4})/i)?.[1]||''
