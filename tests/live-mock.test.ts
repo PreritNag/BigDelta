@@ -1,4 +1,30 @@
 import { it, expect, vi, afterEach } from "vitest";
+import {
+  catalogSummary,
+  publishedCatalog,
+} from "../src/integrations/produck/catalog";
+it("loads the public shortlist without account access", () => {
+  expect(publishedCatalog.total).toBe(55);
+  expect(publishedCatalog.candidates.map((p) => p.providerId)).toEqual([
+    "exa",
+    "firecrawl",
+    "tavily",
+  ]);
+});
+it("reports only approved catalog names and counts", () => {
+  expect(
+    catalogSummary({
+      services: [
+        { providerId: "exa", secret: "fake secret" },
+        { name: "Firecrawl" },
+        { description: "tavily" },
+      ],
+    }),
+  ).toEqual({ catalogEntries: 3, matchedProviders: ["exa", "firecrawl"] });
+  expect(
+    JSON.stringify(catalogSummary({ privateField: "untrusted response" })),
+  ).not.toContain("untrusted response");
+});
 process.env.DATABASE_PATH = "data/bindings-" + crypto.randomUUID() + ".db";
 const { discover } = await import("../src/runtime");
 const { digest } = await import("../src/documents");
@@ -21,19 +47,28 @@ it("mock only: ranks services, rejects schema changes, selects alternative and c
   vi.stubEnv(
     "PRODUCK_BINDINGS",
     JSON.stringify({
-      queryKey: "mockQuery",
-      routeKey: "mockId",
-      argsKey: "mockParams",
+      argsKey: "mock_params",
       routes: [
         { ...route, id: "alt", service: "Exa" },
         { ...route, id: "top", service: "Tavily" },
       ],
     }),
   );
-  const mock = vi.fn(async (url: string) =>
+  const mock = vi.fn(async (url: string, init: RequestInit) =>
     Response.json(
       url.endsWith("/search")
-        ? ["top", "alt"]
+        ? JSON.parse(String(init.body)).provider
+          ? {
+              candidates: [
+                {
+                  routeId:
+                    JSON.parse(String(init.body)).provider === "tavily"
+                      ? "top"
+                      : "alt",
+                },
+              ],
+            }
+          : { providers: [{ providerId: "tavily" }, { providerId: "exa" }] }
         : url.endsWith("/top")
           ? {}
           : url.endsWith("/alt")
@@ -57,7 +92,59 @@ it("mock only: ranks services, rejects schema changes, selects alternative and c
         async () => {},
       ),
     ).toEqual(["https://www.mea.gov.in/test.pdf"]);
-  expect(mock).toHaveBeenCalledTimes(4);
+  expect(mock).toHaveBeenCalledTimes(6);
+  const bodies = mock.mock.calls.flatMap(([, init]) =>
+    init.body ? [JSON.parse(String(init.body))] : [],
+  );
+  expect(bodies).toEqual([
+    { query: "target" },
+    { query: "target", provider: "tavily" },
+    { query: "target", provider: "exa" },
+    { route_id: "alt", mock_params: { keywords: "target" } },
+  ]);
+});
+it("mock only: one reviewed provider skips ranking and rejects an ID found only in prose", async () => {
+  vi.stubEnv("PRODUCK_LIVE_MODE", "true");
+  vi.stubEnv("PRODUCK_API_KEY", "unscoped-test");
+  vi.stubEnv("PRODUCK_MAX_CHARGE", "10");
+  vi.stubEnv("PRODUCK_CONFIRMED_BALANCE", "500");
+  vi.stubEnv(
+    "PRODUCK_BINDINGS",
+    JSON.stringify({
+      routes: [
+        {
+          id: "mock-route",
+          service: "Firecrawl",
+          task: "links",
+          input: "url",
+          schemaHash: "a".repeat(64),
+          argsKey: "mock_params",
+        },
+      ],
+    }),
+  );
+  const mock = vi.fn(async (_url: string, init: RequestInit) => {
+    expect(JSON.parse(String(init.body))).toEqual({
+      query: "attachments",
+      provider: "firecrawl",
+    });
+    return Response.json({
+      candidates: [{ routeId: "unreviewed", description: "mock-route" }],
+    });
+  });
+  vi.stubGlobal("fetch", mock);
+  const log = vi.fn(async () => {});
+  expect(
+    await discover(
+      "test",
+      "attachments",
+      "https://www.mea.gov.in/page",
+      () => {},
+      log,
+    ),
+  ).toEqual([]);
+  expect(mock).toHaveBeenCalledTimes(1);
+  expect(log).toHaveBeenCalledWith("No matching reviewed route", "firecrawl");
 });
 it("compares unseen labelled official terms and rejects invented quotes", () => {
   const source = {

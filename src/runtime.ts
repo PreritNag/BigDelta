@@ -1,27 +1,45 @@
 import { z } from "zod";
 import { ProduckClient } from "./integrations/produck/client";
+import {
+  candidateNames,
+  publishedCatalog,
+} from "./integrations/produck/catalog";
 import { digest, official } from "./documents";
 import { check, json, sql, rows, write, Problem } from "./db";
 import { fields, type DocumentData } from "./model";
 import { makeFact } from "./analysis";
 export type Log = (title: string, detail?: string) => Promise<void>;
+const providers = new Map(
+  publishedCatalog.candidates.map((p) => [p.name, p.providerId]),
+);
+const argsKey = z
+  .string()
+  .regex(/^[a-z][a-z0-9_]*$/)
+  .refine(
+    (k) =>
+      !["headers", "code", "authorization", "credentials", "route_id"].includes(
+        k,
+      ),
+  );
 const bindings = z.object({
-  queryKey: z.string().regex(/^\w+$/),
-  routeKey: z.string().regex(/^\w+$/),
-  argsKey: z.string().regex(/^\w+$/),
+  queryKey: z.literal("query").optional(),
+  routeKey: z.literal("route_id").optional(),
+  argsKey: argsKey.optional(),
   routes: z.array(
     z.object({
       id: z.string().regex(/^[\w-]+$/),
-      service: z.enum(["Tavily", "Exa", "Firecrawl"]),
+      service: z.enum(candidateNames),
       task: z.enum(["search", "links"]),
       input: z.string().regex(/^\w+$/),
+      argsKey: argsKey.optional(),
       schemaHash: z.string().regex(/^[a-f0-9]{64}$/),
     }),
   ),
 });
 function config() {
   try {
-    return bindings.parse(JSON.parse(process.env.PRODUCK_BINDINGS || ""));
+    const cfg = bindings.parse(JSON.parse(process.env.PRODUCK_BINDINGS || ""));
+    return cfg.routes.every((r) => r.argsKey ?? cfg.argsKey) ? cfg : null;
   } catch {
     return null;
   }
@@ -140,6 +158,27 @@ function strings(data: unknown): string[] {
       ? Object.values(data).flatMap(strings)
       : [];
 }
+// Match explicit identifiers only. Never treat prose or arbitrary nested strings as a route.
+const routeResults = z.object({
+  candidates: z.array(z.object({ routeId: z.string().min(1) })),
+});
+const providerList = z.array(
+  z.union([z.string(), z.object({ providerId: z.string() })]),
+);
+function rankedProviders(result: unknown) {
+  const entries = Array.isArray(result)
+    ? result
+    : result && typeof result === "object" && "candidates" in result
+      ? result.candidates
+      : result && typeof result === "object" && "providers" in result
+        ? result.providers
+        : [];
+  const parsed = providerList.safeParse(entries);
+  if (!parsed.success) return [];
+  return parsed.data.map((entry) =>
+    (typeof entry === "string" ? entry : entry.providerId).toLowerCase(),
+  );
+}
 export async function discover(
   run: string,
   goal: string,
@@ -150,25 +189,51 @@ export async function discover(
   const cfg = config();
   check(cfg && enabled(), "Reviewed Produck bindings required");
   const task = url ? "links" : "search";
+  const eligible = cfg.routes.filter((r) => r.task === task);
+  const allowed = [
+    ...new Set(eligible.flatMap((r) => providers.get(r.service) ?? [])),
+  ];
+  if (!allowed.length) {
+    await log("No reviewed capability", task);
+    return [];
+  }
   await log("Discover " + task, goal);
-  const result = await request(
-    run,
-    "search",
-    { [cfg.queryKey]: goal },
-    tick,
-    log,
-  );
-  const ids = strings(result);
-  const candidates = cfg.routes
-    .filter((r) => r.task === task && ids.includes(r.id))
-    .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
-  await log(
-    "Matched reviewed capabilities",
-    candidates.map((r) => r.service + " · " + r.id).join(", ") || "None",
-  );
-  for (const [index, route] of candidates.slice(0, 2).entries()) {
-    if (index) await log("Alternative capability selected", route.service);
+  const ranking =
+    allowed.length === 1
+      ? allowed
+      : rankedProviders(
+          await request(run, "search", { query: goal }, tick, log),
+        );
+  const selected = allowed
+    .filter((p) => ranking.includes(p))
+    .sort((a, b) => ranking.indexOf(a) - ranking.indexOf(b))
+    .slice(0, 2);
+  await log("Matched reviewed providers", selected.join(", ") || "None");
+  for (const [index, provider] of selected.entries()) {
+    if (index) await log("Alternative capability selected", provider);
     try {
+      const result = await request(
+        run,
+        "search",
+        { query: goal, provider },
+        tick,
+        log,
+      );
+      const parsed = routeResults.safeParse(result);
+      if (!parsed.success) {
+        await log("Unexpected route search response", provider);
+        continue;
+      }
+      const ids = parsed.data.candidates.map((c) => c.routeId);
+      const route = eligible
+        .filter(
+          (r) => providers.get(r.service) === provider && ids.includes(r.id),
+        )
+        .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))[0];
+      if (!route) {
+        await log("No matching reviewed route", provider);
+        continue;
+      }
       const schema = await request(run, "route", { id: route.id }, tick, log);
       check(
         (digest(json(schema)) === route.schemaHash &&
@@ -185,8 +250,8 @@ export async function discover(
         run,
         "call",
         {
-          [cfg.routeKey]: route.id,
-          [cfg.argsKey]: { [route.input]: url || goal },
+          route_id: route.id,
+          [route.argsKey ?? cfg.argsKey!]: { [route.input]: url || goal },
         },
         tick,
         log,

@@ -1,0 +1,336 @@
+{
+  "source": "https://agentic.tryproduck.com/quickstart",
+  "checked": "2026-12-31",
+  "providers": [
+    {
+      "providerId": "apollo",
+      "name": "Apollo",
+      "routeCount": 87,
+      "authType": "apiKey;bearer"
+    },
+    {
+      "providerId": "asana",
+      "name": "Asana",
+      "routeCount": 311,
+      "authType": "bearer;oauth2"
+    },
+    {
+      "providerId": "assemblyai",
+      "name": "AssemblyAI",
+      "routeCount": 10,
+      "authType": "apiKey"
+    },
+    {
+      "providerId": "cal-com",
+      "name": "Cal.com v2",
+      "routeCount": 491,
+      "authType": "not-declared"
+    },
+    {
+      "providerId": "clerk",
+      "name": "Clerk Backend",
+      "routeCount": 271,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "coingecko",
+      "name": "CoinGecko",
+      "routeCount": 67,
+      "authType": null
+    },
+    {
+      "providerId": "companyenrich",
+      "name": "CompanyEnrich",
+      "routeCount": 38,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "deepgram",
+      "name": "Deepgram",
+      "routeCount": 50,
+      "authType": "apiKey;bearer"
+    },
+    {
+      "providerId": "defillama",
+      "name": "DefiLlama",
+      "routeCount": 31,
+      "authType": null
+    },
+    {
+      "providerId": "discord",
+      "name": "Discord",
+      "routeCount": 250,
+      "authType": "apiKey;oauth2"
+    },
+    {
+      "providerId": "elevenlabs",
+      "name": "ElevenLabs",
+      "routeCount": 625,
+      "authType": "not-declared"
+    },
+    {
+      "providerId": "exa",
+      "name": "Exa",
+      "routeCount": 64,
+      "authType": "apiKey;bearer"
+    },
+    {
+      "providerId": "fal",
+      "name": "fal Platform",
+      "routeCount": 90,
+      "authType": "apiKey"
+    },
+    {
+      "providerId": "figma",
+      "name": "Figma",
+      "routeCount": 59,
+      "authType": "apiKey;oauth2"
+    },
+    {
+      "providerId": "finnhub",
+      "name": "Finnhub",
+      "routeCount": 105,
+      "authType": "apiKey"
+    },
+    {
+      "providerId": "firecrawl",
+      "name": "Firecrawl",
+      "routeCount": 62,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "frankfurter",
+      "name": "Frankfurter",
+      "routeCount": 9,
+      "authType": null
+    },
+    {
+      "providerId": "github",
+      "name": "GitHub REST",
+      "routeCount": 1307,
+      "authType": "not-declared"
+    },
+    {
+      "providerId": "gitlab",
+      "name": "GitLab",
+      "routeCount": 1870,
+      "authType": "apiKey;bearer;oauth2"
+    },
+    {
+      "providerId": "gleif",
+      "name": "GLEIF",
+      "routeCount": 7,
+      "authType": null
+    },
+    {
+      "providerId": "graphhopper",
+      "name": "GraphHopper",
+      "routeCount": 20,
+      "authType": "apiKey"
+    },
+    {
+      "providerId": "hackernews",
+      "name": "Hacker News",
+      "routeCount": 7,
+      "authType": null
+    },
+    {
+      "providerId": "heygen",
+      "name": "HeyGen",
+      "routeCount": 53,
+      "authType": "apiKey"
+    },
+    {
+      "providerId": "hubspot",
+      "name": "HubSpot CRM Contacts",
+      "routeCount": 13,
+      "authType": "apiKey;oauth2"
+    },
+    {
+      "providerId": "hugging-face",
+      "name": "Hugging Face Hub",
+      "routeCount": 411,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "jina",
+      "name": "Jina AI Reader",
+      "routeCount": 67,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "mistral",
+      "name": "Mistral AI",
+      "routeCount": 381,
+      "authType": "apiKey;bearer"
+    },
+    {
+      "providerId": "notion",
+      "name": "Notion",
+      "routeCount": 70,
+      "authType": "basic;bearer"
+    },
+    {
+      "providerId": "nws",
+      "name": "National Weather Service",
+      "routeCount": 71,
+      "authType": null
+    },
+    {
+      "providerId": "openai",
+      "name": "OpenAI",
+      "routeCount": 437,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "openalex",
+      "name": "OpenAlex",
+      "routeCount": 92,
+      "authType": null
+    },
+    {
+      "providerId": "open-meteo",
+      "name": "Open-Meteo Forecast",
+      "routeCount": 1,
+      "authType": null
+    },
+    {
+      "providerId": "open-meteo-geocoding",
+      "name": "Open-Meteo Geocoding",
+      "routeCount": 2,
+      "authType": null
+    },
+    {
+      "providerId": "openrouter",
+      "name": "OpenRouter",
+      "routeCount": 216,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "osv",
+      "name": "OSV",
+      "routeCount": 1,
+      "authType": null
+    },
+    {
+      "providerId": "parallel",
+      "name": "Parallel",
+      "routeCount": 41,
+      "authType": "apiKey"
+    },
+    {
+      "providerId": "paypal",
+      "name": "PayPal Orders",
+      "routeCount": 9,
+      "authType": "oauth2"
+    },
+    {
+      "providerId": "perplexity",
+      "name": "Perplexity",
+      "routeCount": 55,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "plaid",
+      "name": "Plaid",
+      "routeCount": 354,
+      "authType": "apiKey;oauth2"
+    },
+    {
+      "providerId": "posthog",
+      "name": "PostHog",
+      "routeCount": 3101,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "qdrant",
+      "name": "Qdrant",
+      "routeCount": 71,
+      "authType": "apiKey;bearer"
+    },
+    {
+      "providerId": "replicate",
+      "name": "Replicate",
+      "routeCount": 36,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "resend",
+      "name": "Resend",
+      "routeCount": 150,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "sendgrid",
+      "name": "Twilio SendGrid",
+      "routeCount": 3,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "sentry",
+      "name": "Sentry",
+      "routeCount": 295,
+      "authType": "DSN;bearer"
+    },
+    {
+      "providerId": "spotify",
+      "name": "Spotify Web API",
+      "routeCount": 55,
+      "authType": "oauth2"
+    },
+    {
+      "providerId": "stripe",
+      "name": "Stripe",
+      "routeCount": 612,
+      "authType": "basic;bearer"
+    },
+    {
+      "providerId": "supabase",
+      "name": "Supabase Management",
+      "routeCount": 176,
+      "authType": "bearer;oauth2"
+    },
+    {
+      "providerId": "supadata",
+      "name": "Supadata",
+      "routeCount": 21,
+      "authType": "apiKey"
+    },
+    {
+      "providerId": "tavily",
+      "name": "Tavily",
+      "routeCount": 10,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "together",
+      "name": "Together AI",
+      "routeCount": 198,
+      "authType": "bearer"
+    },
+    {
+      "providerId": "twelve-data",
+      "name": "Twelve Data",
+      "routeCount": 187,
+      "authType": "apiKey"
+    },
+    {
+      "providerId": "twilio",
+      "name": "Twilio Messaging",
+      "routeCount": 58,
+      "authType": "basic"
+    },
+    {
+      "providerId": "vercel",
+      "name": "Vercel",
+      "routeCount": 554,
+      "authType": "bearer;oauth2"
+    },
+    {
+      "providerId": "wikipedia",
+      "name": "Wikipedia",
+      "routeCount": 49,
+      "authType": null
+    }
+  ]
+}

@@ -609,6 +609,27 @@ blockquote {
   border-top: 1px solid var(--border);
   padding: 12px 0;
 }
+.provider-list {
+  margin: 14px 0 20px;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #f5f8f9;
+  font-size: 13px;
+}
+.provider-list summary {
+  font-weight: 600;
+  color: var(--green);
+}
+.provider-list ul {
+  margin: 12px 0;
+}
+.provider-list li {
+  display: grid;
+  grid-template-columns: minmax(70px,1fr) 1fr 2fr;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
 .graph {
   height: 510px;
 }

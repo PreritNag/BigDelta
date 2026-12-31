@@ -47,6 +47,7 @@ import {
   type Finding,
 } from "../model";
 import { equivalent, readiness } from "../analysis";
+import { publishedCatalog } from "../integrations/produck/catalog";
 import { Button } from "./button";
 const Graph = dynamic(() => import("./graph"), { ssr: false });
 const nav = [
@@ -794,6 +795,42 @@ export default function Page() {
                         ? "Live requests are recorded as they happen."
                         : "Offline analysis · no external services called"}
                     </p>
+                    <details className="provider-list">
+                      <summary>Published Produck catalog</summary>
+                      <p>
+                        {publishedCatalog.candidates.length} candidates from{" "}
+                        {publishedCatalog.total} listed providers ·{" "}
+                        {publishedCatalog.checked}. Account access is
+                        unverified.
+                      </p>
+                      <ul>
+                        {publishedCatalog.candidates.map((provider) => (
+                          <li key={provider.providerId}>
+                            <b>{provider.name}</b>
+                            <span>{provider.routeCount} routes</span>
+                            <span>
+                              {provider.authType
+                                ?.split(";")
+                                .map((v) =>
+                                  v === "apiKey"
+                                    ? "API key"
+                                    : v === "bearer"
+                                      ? "Bearer token"
+                                      : v,
+                                )
+                                .join(" or ") || "Unspecified"}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      <a
+                        target="_blank"
+                        rel="noreferrer"
+                        href={publishedCatalog.source}
+                      >
+                        View public quickstart <ArrowUpRight />
+                      </a>
+                    </details>
                     {w.events.map((e) => (
                       <details key={e.id} className="event" open>
                         <summary>

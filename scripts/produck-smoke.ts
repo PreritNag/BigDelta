@@ -1,21 +1,39 @@
-import { request, discover, enabled } from "../src/runtime";
-import { uid } from "../src/db";
+import {
+  catalogSummary,
+  publishedCatalog,
+} from "../src/integrations/produck/catalog";
 const mode = process.argv[2];
 if (
   process.argv[3] !== "--approved" ||
   process.env.PRODUCK_LIVE_MODE !== "true"
 ) {
   console.info(
-    "Offline preview only. Discovery GET /services or reviewed POST /search, GET /routes/:routeId and POST /call.",
+    "Offline preview from Produck's published catalog. No requests sent. Account access unverified.",
   );
+  console.info(publishedCatalog);
 } else {
+  const { request, discover, enabled } = await import("../src/runtime");
+  const { uid } = await import("../src/db");
   const log = async (title: string) => console.info(title);
   let calls = 0;
   const tick = () => {
     if (++calls > (mode === "discover" ? 1 : 3)) throw Error("Limit");
   };
-  if (mode === "discover") await request(uid(), "services", {}, tick, log);
-  else if (mode === "execute" && enabled()) {
+  if (mode === "discover") {
+    const result = await request(uid(), "services", {}, tick, log);
+    console.info(catalogSummary(result));
+  } else if (mode === "execute" && enabled()) {
+    // The three-request smoke limit fits one scoped search, one schema and one call.
+    const configured = JSON.parse(process.env.PRODUCK_BINDINGS!);
+    const services = new Set(
+      configured.routes
+        .filter((r: { task: string }) => r.task === "search")
+        .map((r: { service: string }) => r.service),
+    );
+    if (services.size !== 1)
+      throw Error(
+        "Configure exactly one reviewed search provider for the execution smoke test.",
+      );
     const links = await discover(
       uid(),
       "GEM/2024/B/4951284 official MEA corrigendum PDF",

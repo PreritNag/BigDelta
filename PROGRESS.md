@@ -1,4 +1,10 @@
 # BidDelta 3.0 progress
+
+## Latest integration decision · 31 December 2026
+
+Keep the 250-credit reserve strict. Use the published quickstart catalog until a guaranteed charge ceiling is available. The authenticated GET /services lookup did not run. The public snapshot contains 55 provider records. The investigation view and offline smoke preview show the three shortlisted providers. Account access and two real provider executions remain blocked.
+
+Corrected the search flow to scope route lookup to a provider and check explicit candidate IDs. Mocked routing tests, the offline preview, TypeScript and ESLint passed. The updated suite has 12 passing tests. See PRODUCK_INTEGRATION.md for the verified contract and the remaining unknowns.
 ## Reconnaissance
 Inspected the existing TypeScript client, smoke script, environment presence, Git status, kickoff and installed plugin. No prior live execution is recorded. User confirmed 500 remaining on 31 December 2026. Reserve 250. No live test authorised.
 

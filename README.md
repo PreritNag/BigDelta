@@ -24,6 +24,8 @@ The local demo needs no key. Keep an existing .env or .env.local private. See [.
 3. Inspect a requirement or graph node. Compare the evidence to the source pages. Review each proposal individually. **Checklist** lets the reviewer edit values and explicitly complete work. Approval alone cannot satisfy a requirement.
 4. Mark a run reviewed to compare later results. Use the run menu to see previous evidence. Current checklist and activity remain current. Export a checklist CSV or JSON report.
 
+Open **Investigation → Published Produck catalog** to see the three shortlisted services and the authentication types listed in the public quickstart. The same preview is available with `npx.cmd --no-install tsx scripts/produck-smoke.ts discover`. The preview reads a bundled snapshot without checking account access or calling the router.
+
 Read [the integration record](PRODUCK_INTEGRATION.md) before any live operation. [Architecture](ARCHITECTURE.md) covers supported document formats and limits. [Progress and release audit](PROGRESS.md), [test report](TEST_REPORT.md) and [demo script](DEMO.md) track the submission.
 
 ## Checks

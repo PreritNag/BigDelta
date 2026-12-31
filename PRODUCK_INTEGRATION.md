@@ -4,9 +4,23 @@
 
 The supplied December kickoff deck describes one MCP URL or REST API for agent discovery and calls. The image-based [manual](docs/PRODUCK%28MANUAL%29.pdf) says to configure provider keys under **Connections** (PDF page 4), judges multi-service work using MCP (page 7), and shows HTTP bearer setup for MCP (page 8). REST is presented as an integration option. Confirmation that REST alone earns the MCP judging credit is outstanding. The public August event page describes different tracks. Do not rely on it for the December rules.
 
-The local plugin registers a workflow MCP server with saved journeys and app tools. This does not establish that the hosted agent router exposes the same tools or authentication. The preliminary inspection found no successful live call. The public quickstart was unavailable through the documentation reader. Hosted route schemas, provider availability, credential linkage, credit prices, error envelopes, workflow capture and run identifiers remain unverified. No provider claim is inferred from an installed plugin.
+The local plugin registers a workflow MCP server with saved journeys and app tools. This does not establish that the hosted agent router exposes the same tools or authentication. The preliminary inspection found no successful live call. The [public quickstart](https://agentic.tryproduck.com/quickstart) was read directly on 31 December 2026. It documents bearer-authenticated REST and a Streamable HTTP MCP server with search and execute. Hosted route schemas, provider access for this account, credential linkage, credit prices, error envelopes, workflow capture and run identifiers remain unverified. No provider claim is inferred from an installed plugin.
 
 The repository originally contained a preliminary two-mode smoke script and thin client. They had no cache or spending ledger. The application's guarded REST path replaces that script's free-form execution body. All provider activity remains unverified until explicitly approved and observed.
+
+## Public catalog · offline
+
+The operator chose to keep the 250-credit reserve strict and use the published catalog. The authenticated GET /services request was held. There is no current authorization to run it under unknown pricing. The [pricing page](https://agentic.tryproduck.com/pricing) lists plan credits without a per-operation price or guaranteed maximum for this lookup. A local reservation cannot enforce a remote limit.
+
+The [snapshot](src/integrations/produck/public-catalog.json) stores the public identifiers, names, route counts and advertised authentication for 55 services. It is separate from the authenticated SQLite cache. BidDelta displays the following candidates under Investigation → Published Produck catalog. Reading the snapshot requires no API key or network access.
+
+| Candidate | Provider ID | Published routes | Advertised authentication |
+| --- | --- | --- | --- |
+| Exa | exa | 64 | API key or bearer |
+| Firecrawl | firecrawl | 62 | Bearer |
+| Tavily | tavily | 10 | Bearer |
+
+Counts cover the full provider catalog for each service. They do not establish which routes can perform a particular task or which credentials are connected. There are no authenticated discovery results, route schemas or execution traces in this snapshot.
 
 ## Configuration
 
@@ -20,9 +34,11 @@ The supplied REST base is https://agentic.tryproduck.com/api/v1 and the MCP URL 
 
 The runtime uses POST /search for a task, GET /routes/:routeId for schema checks and POST /call for one reviewed request. GET /services is reserved for the smoke check. POST /search/code and POST /execute accept async arrow functions per the supplied contract. The client refuses all remote JS until a reviewed binding exists. There is no model-to-code execution path.
 
-PRODUCK_BINDINGS is a private JSON object describing verified, read-only, single-input routes. Its local keys queryKey, routeKey and argsKey specify confirmed wire property names. Each entry in routes must supply id, service (Exa, Tavily or Firecrawl), task (search or links), input (the reviewed query or URL field) and schemaHash (SHA-256 of the sanitized schema JSON). These are internal settings. No actual route IDs or wire parameter names have been verified. This adapter can only represent matching request shapes. Extend it after schema inspection if the contract differs. Only dynamically returned IDs matching the reviewed task are eligible. A changed schema stops that candidate. Search results are filtered to suitable government PDF links. The local downloader retrieves the PDF bytes over pinned HTTPS with redirects refused.
+When live access is configured, provider IDs come from the public snapshot. Multiple reviewed services for the same task trigger a provider ranking request with `{query}`. A single eligible service skips this step. Each selected provider requires a scoped search with `{query, provider}`. Only explicit `candidates[].routeId` matches against reviewed bindings can progress. The provider ranking envelope still needs confirmation from an approved response. Unrecognized rankings stop the operation. The documented call identifier is `route_id`. The quickstart shows `path_params` for a GitHub example. It does not establish the argument envelope of any web search route.
 
-## Credit control and next approval
+PRODUCK_BINDINGS is a private JSON object for reviewed read-only operations. Each entry in routes supplies id, service (Exa, Tavily or Firecrawl), task (search or links), input (a verified query or URL field), schemaHash (SHA-256 of sanitized schema JSON) and argsKey (the reviewed argument container). A shared argsKey may be supplied at the root. Legacy queryKey and routeKey, if present, must match query and route_id. No real candidate route IDs, hashes or input schemas have been confirmed. The schema check blocks changed candidates. Only government PDF links qualify for the local HTTPS downloader, which pins the address and refuses redirects.
+
+## Credit control and next steps
 
 The operator manually confirmed **500 remaining**, independently of the initial allocation. Protect 250 for demo and emergency use. This session made zero authenticated Produck requests. This is not a remote balance check. No request-to-credit conversion is known.
 
@@ -44,4 +60,4 @@ npx.cmd --no-install tsx scripts/produck-smoke.ts discover
 | Read-only | Yes, no external provider execution requested |
 | Credits | Undocumented and potentially billable |
 
-The first operation still requires explicit approval and a confirmed ceiling. The smoke command also requires a trailing --approved argument for live access. Execution is a separate approval after the actual route and payload are known. The execute preview targets official MEA amendment lookup with at most three router requests on a cold cache. Its live path requires reviewed bindings. The operator must confirm the service, payload, provider access and cost before running it. No external action or recording is claimed.
+The first operation remains paused until the charge can be bounded within the reserve and the operator authorizes a live test. The smoke command also requires a trailing --approved argument for live access. Execution is a separate approval after the actual route and payload are known. The execute preview targets official MEA amendment lookup with at most three router requests on a cold cache. Its live path requires exactly one reviewed search provider to fit the three-request limit. The operator must confirm the service, payload, provider access and cost before running it. No external action or recording is claimed.

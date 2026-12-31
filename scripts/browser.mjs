@@ -64,6 +64,13 @@ try {
   await page.getByRole("heading", { name: "Unseen procurement" }).waitFor();
   await click("Run investigation");
   await page.getByText("Investigation partial").waitFor();
+  await page.getByText("Published Produck catalog").click();
+  const catalog = page.locator(".provider-list");
+  assert.equal(await catalog.getByRole("listitem").count(), 3);
+  assert.match(await catalog.innerText(), /Account access is unverified/);
+  for (const provider of ["Exa","Tavily","Firecrawl"]) {
+    await catalog.getByText(provider,{exact:true}).waitFor();
+  }
   await click("View bid review");
   await page.getByText(/No matching documents/).waitFor();
   console.log("Unseen tender returned partial without borrowing demo evidence");
