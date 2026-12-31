@@ -1,16 +1,16 @@
 {
-  "name":"biddelta",
-  "private":true,
-  "type":"module",
-  "scripts":{
-    "dev":"next dev -H 127.0.0.1",
-    "build":"next build",
-    "start":"next start -H 127.0.0.1",
-    "seed":"tsx scripts/seed.ts",
-    "test":"vitest run",
-    "e2e":"node scripts/browser.mjs",
-    "check":"tsc --noEmit",
-    "lint":"eslint src scripts tests"
+  "name": "biddelta",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "next dev -H 127.0.0.1",
+    "build": "next build",
+    "start": "next start -H 127.0.0.1",
+    "seed": "tsx scripts/seed.ts",
+    "test": "vitest run",
+    "e2e": "node scripts/browser.mjs",
+    "check": "tsc --noEmit",
+    "lint": "eslint src scripts tests"
   },
   "dependencies": {
     "@eslint/eslintrc": "^3.3.7",

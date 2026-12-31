@@ -1,0 +1,13 @@
+services:
+  bid:
+    build: .
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - workspace:/app/data
+    environment:
+      PRODUCK_LIVE_MODE: "false"
+      LLM_LIVE: "false"
+      WORKSPACE_PASSWORD: ${WORKSPACE_PASSWORD:-}
+volumes:
+  workspace:

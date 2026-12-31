@@ -32,8 +32,14 @@ export class ProduckClient {
   }
 
   getRoute(routeId: string): Promise<unknown> {
-    if (!/^[a-zA-Z0-9_-]+$/.test(routeId)) throw new Error("routeId is required");
-    return this.request("GET", `/routes/${encodeURIComponent(routeId)}`, undefined, "/routes/:routeId");
+    if (!/^[a-zA-Z0-9_-]+$/.test(routeId))
+      throw new Error("routeId is required");
+    return this.request(
+      "GET",
+      `/routes/${encodeURIComponent(routeId)}`,
+      undefined,
+      "/routes/:routeId",
+    );
   }
 
   search(body: Record<string, unknown>): Promise<unknown> {
@@ -42,8 +48,9 @@ export class ProduckClient {
 
   /** Produck accepts async JavaScript arrow-function source as the code string. */
   searchCode(): Promise<unknown> {
-    throw new Error('Code search is disabled pending verified sandbox bindings');
-
+    throw new Error(
+      "Code search is disabled pending verified sandbox bindings",
+    );
   }
 
   call(body: Record<string, unknown>): Promise<unknown> {
@@ -62,10 +69,13 @@ export class ProduckClient {
     logPath = path,
   ): Promise<unknown> {
     if (this.requestStarted) {
-      throw new Error("Request limit reached: one Produck request per client instance");
+      throw new Error(
+        "Request limit reached: one Produck request per client instance",
+      );
     }
     this.requestStarted = true;
-    if (!this.authorize || process.env.PRODUCK_LIVE_MODE !== 'true') throw new Error('Live access disabled');
+    if (!this.authorize || process.env.PRODUCK_LIVE_MODE !== "true")
+      throw new Error("Live access disabled");
     await this.authorize();
 
     const controller = new AbortController();
@@ -73,7 +83,8 @@ export class ProduckClient {
     const startedAt = Date.now();
     try {
       const response = await this.fetchImpl(`${PRODUCK_REST_BASE_URL}${path}`, {
-        method, redirect:'error',
+        method,
+        redirect: "error",
         headers: {
           Authorization: `Bearer ${this.apiKey}`,
           Accept: "application/json",
@@ -83,17 +94,31 @@ export class ProduckClient {
         signal: controller.signal,
       });
 
-      this.logger(`[produck] ${method} ${logPath} status=${response.status} duration_ms=${Date.now() - startedAt}`);
+      this.logger(
+        `[produck] ${method} ${logPath} status=${response.status} duration_ms=${Date.now() - startedAt}`,
+      );
       if (!response.ok) {
         // Do not include response bodies, request bodies, credentials, or query data in logs/errors.
-        throw new Error(`Produck request failed: ${method} ${logPath} returned HTTP ${response.status}`);
+        throw new Error(
+          `Produck request failed: ${method} ${logPath} returned HTTP ${response.status}`,
+        );
       }
-      return await response.json() as unknown;
+      return (await response.json()) as unknown;
     } catch (error) {
-      if (error instanceof Error && error.message.startsWith("Produck request failed:")) throw error;
+      if (
+        error instanceof Error &&
+        error.message.startsWith("Produck request failed:")
+      )
+        throw error;
       const timedOut = error instanceof Error && error.name === "AbortError";
-      this.logger(`[produck] ${method} ${logPath} ${timedOut ? "timeout" : "network_error"} duration_ms=${Date.now() - startedAt}`);
-      throw new Error(timedOut ? "Produck request timed out" : "Produck request failed before an HTTP response");
+      this.logger(
+        `[produck] ${method} ${logPath} ${timedOut ? "timeout" : "network_error"} duration_ms=${Date.now() - startedAt}`,
+      );
+      throw new Error(
+        timedOut
+          ? "Produck request timed out"
+          : "Produck request failed before an HTTP response",
+      );
     } finally {
       clearTimeout(timer);
     }
