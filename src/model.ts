@@ -1,5 +1,5 @@
 import {z} from 'zod'
-export const labels={identifier:'Tender ID',issuer:'Issuing authority',deadline:'Submission deadline',opening:'Bid opening date',emd:'Earnest money deposit',fees:'Tender fees',financial:'Financial eligibility',technical:'Technical eligibility',scope:'Technical scope',implementation:'Implementation requirements',payment:'Payment milestones',certifications:'Certifications',documents:'Mandatory documents',instructions:'Submission instructions',audit:'Security audit'}
+export const labels={identifier:'Tender ID',issuer:'Issuing authority',deadline:'Submission deadline',deposit:'Hardcopy EMD deadline',opening:'Bid opening date',emd:'Earnest money deposit',fees:'Tender fees',financial:'Financial eligibility',technical:'Technical eligibility',scope:'Technical scope',implementation:'Implementation requirements',payment:'Payment milestones',certifications:'Certifications',documents:'Mandatory documents',instructions:'Submission instructions',audit:'Security audit'}
 export type Field=keyof typeof labels
 export const fields=Object.keys(labels) as Field[]
 export const profileLabels={name:'Company name',turnover:'Annual turnover',experience:'Relevant experience',values:'Previous project values',employees:'Employee count',certifications:'Certifications',resources:'Technical resources',technical:'Technical proposal',financial:'Financial proposal'}
@@ -18,4 +18,4 @@ export type Step={id:number,at:number,title:string,detail:string}
 export type Summary={findings:Finding[],missing:string[],added:string[],duration:number,calls:number,steps:number}
 export type Workspace=Project&{profile:Profile,items:Item[],runs:Run[],docs:Source[],summary:Summary|null,events:Step[],proposals:Proposal[],audit:Proposal[],selected?:Run,live:boolean}
 export const golden='GEM/2024/B/4951284'
-export const demoInput={title:'Incident Management Solution',tender:golden,demo:true,profile:{name:'Meridian Systems (fictional)',technical:'20 additional use cases',financial:'Payment after every 5 use cases'},checklist:{scope:'20 use cases',payment:'5 use cases',deadline:'24 June 2024',emd:'₹21.75 lakh',audit:'STQC'}}
+export const demoInput={title:'Incident Management Solution',tender:golden,demo:true,profile:{name:'Meridian Systems (fictional)',technical:'20 additional use cases',financial:'Payment after every 5 use cases',turnover:'₹75 crore',employees:'120',values:'₹18 crore'},checklist:{scope:'20 use cases',payment:'5 use cases',deadline:'24.06.2024 till 1100 hours',emd:'₹21.75 lakh',audit:'STQC'}}

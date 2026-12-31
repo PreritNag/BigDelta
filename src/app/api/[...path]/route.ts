@@ -1,0 +1,100 @@
+import {after} from 'next/server'
+import {readFileSync} from 'node:fs'
+import {z} from 'zod'
+import {sql,check,Problem,rows,one,write,files} from '../../../db'
+import {workspace,create,listing,updateProfile,project,edit,decide,csv} from '../../../store'
+import {start,resume,investigate} from '../../../agent'
+import {readiness} from '../../../analysis'
+import {limit,savePdf} from '../../../documents'
+import {fields,profileSchema,type Step,type Run} from '../../../model'
+export const runtime='nodejs'
+export const dynamic='force-dynamic'
+export const maxDuration=200
+const ok=(v:unknown,status=200)=>Response.json(v,{status,headers:{'Cache-Control':'no-store'}})
+async function stream(req:Request,id:string){
+ const enc=new TextEncoder()
+ let last=Number(req.headers.get('last-event-id')||0),closed=false
+ await one(sql`select id from agent_runs where id=${id}`)
+ return new Response(new ReadableStream({
+ cancel(){closed=true},
+ async start(ctrl){
+ try{
+ while(!closed&&!req.signal.aborted){
+ const run=await one<Run>(sql`select status,updated from agent_runs where id=${id}`)
+ const events=await rows<Step>(sql`select * from execution_steps where run=${id} and id>${last} order by id`)
+ for(const e of events){ctrl.enqueue(enc.encode(`id: ${e.id}\ndata: ${JSON.stringify(e)}\n\n`));last=e.id}
+ if(run.status!=='running'||Date.now()-run.updated>185000){ctrl.enqueue(enc.encode('event: finished\ndata: {}\n\n'));break}
+ await new Promise(r=>setTimeout(r,400))
+ }
+ }finally{if(!closed)ctrl.close()}
+ }
+ }),{headers:{'Content-Type':'text/event-stream','Cache-Control':'no-cache, no-transform','X-Accel-Buffering':'no','Content-Encoding':'identity'}})
+}
+async function handler(req:Request,{params}:{params:Promise<{path:string[]}>}){
+ try{
+ const parts=(await params).path,[kind,id,action]=parts,m=req.method,url=new URL(req.url)
+ check(parts.length<=3,'Invalid endpoint',404)
+ if(id)z.string().uuid().parse(id)
+ const get=m==='GET',post=m==='POST'
+ if(!get){
+ const origin=req.headers.get('origin')
+ check(!origin||new URL(origin).host===req.headers.get('host'),'Cross-origin request refused',403)
+ check(req.headers.get('x-biddelta')==='1','Use the BidDelta workspace',403)
+ const size=Number(req.headers.get('content-length'))
+ check(size>0&&size<=(action==='documents'?limit:64000),'Request size invalid',413)
+ }
+ if(kind==='projects'){
+ if(!id&&get)return ok(await listing())
+ if(!id&&post)return ok({id:await create(await req.json())},201)
+ if(id&&get){
+ const w=await workspace(id,url.searchParams.get('run')||undefined)
+ if(!action)return ok(w)
+ if(action==='changes')return ok(w.proposals)
+ if(action==='graph')return ok({documents:w.docs,findings:w.summary?.findings||[],items:w.items})
+ if(action==='readiness')return ok(readiness(w.summary?.findings||[],w.items))
+ if(action==='export'){
+ const report=url.searchParams.get('format')==='json'
+ return new Response(report?JSON.stringify(w,null,2):csv(w),{headers:{'Content-Type':report?'application/json':'text/csv;charset=utf-8','Content-Disposition':'attachment; filename="biddelta.'+(report?'json':'csv')+'"','Cache-Control':'no-store'}})
+ }
+ }
+ if(id&&action==='documents'&&post){
+ const p=await project(id);check(!p.demo,'Create a separate project for uploads')
+ const d=await savePdf(p,Buffer.from(await req.arrayBuffer()),'Local upload')
+ return ok({id:d.id,quality:d.quality})
+ }
+ if(id&&action==='profile'&&m==='PUT'){await updateProfile(id,profileSchema.parse(await req.json()));return ok(true)}
+ if(id&&action==='checklist'&&m==='PUT'){
+ const i=z.object({field:z.enum(fields),value:z.string().trim().min(1).max(500),done:z.boolean(),revision:z.number().int().min(0)}).parse(await req.json())
+ await edit(id,i.field,i.value,i.done,i.revision);return ok(true)
+ }
+ if(id&&action==='review'&&post){
+ const {run}=z.object({run:z.string().uuid()}).parse(await req.json())
+ await write(sql`update projects set reviewed=${run} where id=${id} and exists(select 1 from agent_runs where id=${run} and project=${id} and summary is not null)`)
+ return ok(true)
+ }
+ if(id&&action==='investigate'&&post){
+ const {live}=z.object({live:z.boolean().default(false)}).parse(await req.json())
+ const run=await start(id,live);after(()=>investigate(run));return ok({id:run},202)
+ }
+ }
+ if(kind==='runs'&&id){
+ if(get&&action==='events')return await stream(req,id)
+ if(get&&!action)return ok(await workspace((await one<Run>(sql`select project from agent_runs where id=${id}`)).project,id))
+ if(post&&action==='resume'){await resume(id);after(()=>investigate(id));return ok({id},202)}
+ }
+ if(kind==='changes'&&id&&post&&(action==='approve'||action==='reject')){
+ const {project}=z.object({project:z.string().uuid()}).parse(await req.json())
+ return ok(await decide(id,project,action==='approve'?'approved':'rejected'))
+ }
+ if(kind==='documents'&&get&&id&&!action){
+ const d=await one<{hash:string}>(sql`select hash from documents where id=${id}`)
+ return new Response(new Uint8Array(readFileSync(files+'/'+d.hash)),{headers:{'Content-Type':'application/pdf','Content-Disposition':'inline; filename="source.pdf"','Cache-Control':'no-store','Content-Security-Policy':"sandbox",'X-Content-Type-Options':'nosniff'}})
+ }
+ return ok({error:'Unknown endpoint'},404)
+ }catch(e){
+ if(e instanceof Problem)return ok({error:e.message},e.status)
+ if(e instanceof z.ZodError||e instanceof SyntaxError)return ok({error:'Check the required fields and input lengths.'},400)
+ return ok({error:'Could not complete the operation. Refresh and try again.'},500)
+ }
+}
+export {handler as GET,handler as POST,handler as PUT}
