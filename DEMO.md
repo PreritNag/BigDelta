@@ -1,18 +1,41 @@
-# Three-minute demo
+# Recording guide
 
-Use a fresh seed in an isolated data directory. For the offline backup, keep the Historical fixture badge visible throughout. Never describe this as a live API demonstration. Record a separate live video only after the release gate passes.
+## Offline backup · 2 minutes 40 seconds
 
-| Time | Show |
-| --- | --- |
-| 0:00–0:25 | Open Incident Management Solution, a closed MEA procurement. The fictional bidder has the correct 24 June deadline but still promises 20 additional use cases and invoices after five. |
-| 0:25–0:55 | In an approved live recording, show actual discovery, selected routes, two successful services and elapsed times. Until then show the local source packet and explicitly disclose the absence of live routing. |
-| 0:55–1:30 | Run the historical investigation. Expand the timeline. Corrigendum 2 refers to the missing first amendment. The worker retrieves the local PDF, checks the hash and follows Annex II. |
-| 1:30–2:00 | Open Technical scope. Show the two clause citations, 40% fewer additional use cases and the new payment trigger. Show that EMD is unchanged. Open the impact graph and select Engineering. |
-| 2:00–2:25 | Approve only Technical scope, refresh and open Checklist. Show revision 2, Engineering reopened, Finance pending and readiness still 50%. Export CSV. |
-| 2:25–2:55 | Show the saved audit and JSON report. Show a second project with an unavailable amendment marked partial. State the fixture sample size and measured results. |
+Use an isolated workspace. With a production build in place run
 
-Before submission confirm the runtime judging rule, live route access and charges. Capture genuine traces, remove secrets and bidder data from any screenshots, review the repository for publication and attach the video and short write-up. The supplied kickoff schedule gives a January 1 deadline at 8 PM IST and asks for a video under three minutes.
+```powershell
+$env:DATABASE_PATH='data/rehearsal/workspace.db'
+$env:PRODUCK_LIVE_MODE='false'
+$env:LLM_LIVE='false'
+npm.cmd start
+```
 
-## Draft write-up
+Start with a fresh rehearsal path or select an unmodified historical project. The demo never resets an existing checklist.
 
-BidDelta helps procurement teams catch changes hidden behind a deadline extension. It follows numbered amendments, shows the source behind each proposed checklist edit, and records the reviewer's decision. In the MEA historical packet, it found two outdated entries while preserving the correct deposit amount. Approving an edit reopens the responsible team's review. The local workflow is reproducible from the repository. The live Produck demonstration remains pending.
+| Time | Picture and narration |
+|---|---|
+| 0:00–0:20 | “This is a closed historical tender and an offline demonstration. Meridian Systems is fictional. The deadline is correct, but two bid assumptions are stale.” |
+| 0:20–0:40 | Load the historical demo. Show the company profile and selected tender ID. Open Investigation. |
+| 0:40–1:05 | “The packet starts with the original and the second corrigendum. The agent follows a missing reference.” Expand the replan and resolution events. Show Integrations with no recorded Produck requests. |
+| 1:05–1:35 | Open the executive summary and Technical scope. Show page 14 of the first amendment. “The company planned 20 additional use cases. The revised requirement is 12.” |
+| 1:35–1:55 | Inspect payment milestones on page 15. “The trigger moves from five cases to three. The four instalments of five percent remain.” Filter the graph to Engineering. |
+| 1:55–2:20 | Enter a rationale and approve only scope. Reload Checklist. “Engineering must recheck effort. Finance is still pending and the hardcopy date is missing.” |
+| 2:20–2:40 | Show the unchanged 3/6 completion count and export. “Correcting a number doesn't complete the work. Every proposed change has evidence and an owner.” |
+
+## Live recording plan · 2 minutes 50 seconds · blocked
+
+Use a verified public tender, separately approved services and an unmodified real trace. Do not play this sequence with mock responses. Stop if either service contributes no useful source or if a missing-reference sequence cannot be demonstrated honestly.
+
+| Time | Capture |
+|---|---|
+| 0:00–0:20 | Explain the risk of stale tender assumptions. Identify the real source and whether the tender is closed. |
+| 0:20–0:40 | Show the saved draft and investigation objective. |
+| 0:40–1:15 | Show confirmed MCP capabilities, selected search service and distinct link service, actual requests and contribution of each. Hide all credentials. |
+| 1:15–1:40 | Show the linked document, missing reference and justified replan. Display source ownership and dates. |
+| 1:40–2:05 | Open a verified earlier and amended requirement. Compare both against the draft. |
+| 2:05–2:25 | Inspect the affected owner and impact, preview the edit and record one approval. |
+| 2:25–2:40 | Refresh, inspect reopened work and export the report. |
+| 2:40–2:50 | Report only the actual counts and observed costs. Leave unavailable values unknown. |
+
+No live footage exists in this release. The scripted offline browser check uses a private disposable database and prints a rehearsal report under data/.

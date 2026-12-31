@@ -28,36 +28,45 @@ The current ignored .env contains nonempty Produck, Google generative AI, Groq, 
 
 The operator must connect any required private provider credentials in Produck Connections. The server sends only the Produck bearer to the router. Local provider key variables do not demonstrate a successful connection. No direct Tavily, Exa or Firecrawl API is called. Gemini and Groq receive official document text only on a live run with LLM_LIVE=true. An approved local document may also qualify as official.
 
-## Contract
 
-The supplied REST base is https://agentic.tryproduck.com/api/v1 and the MCP URL is https://agentic.tryproduck.com/mcp. Both use Authorization Bearer with the server-side PRODUCK_API_KEY. The runtime uses native fetch and a fixed origin. Redirects and automatic Produck retries are disabled.
+## Runtime contracts and proof
 
-The runtime uses POST /search for a task, GET /routes/:routeId for schema checks and POST /call for one reviewed request. GET /services is reserved for the smoke check. POST /search/code and POST /execute accept async arrow functions per the supplied contract. The client refuses all remote JS until a reviewed binding exists. There is no model-to-code execution path.
+[Public quickstart](https://agentic.tryproduck.com/quickstart) and supplied integration contract. Both transports send the Produck bearer from the server only. Native fetch uses fixed origins, no redirects, request deadlines and a 4,000,000-byte response ceiling. Provider-specific request containers and response fields must be confirmed before use.
 
-When live access is configured, provider IDs come from the public snapshot. Multiple reviewed services for the same task trigger a provider ranking request with `{query}`. A single eligible service skips this step. Each selected provider requires a scoped search with `{query, provider}`. Only explicit `candidates[].routeId` matches against reviewed bindings can progress. The provider ranking envelope still needs confirmation from an approved response. Unrecognized rankings stop the operation. The documented call identifier is `route_id`. The quickstart shows `path_params` for a GitHub example. It does not establish the argument envelope of any web search route.
+| Endpoint at https://agentic.tryproduck.com/api/v1 | Documented surface | Implementation / remaining check |
+|---|---|---|
+| GET /services | Account catalog | One-shot smoke only. Account response and billing unverified |
+| GET /routes/:routeId | Schema, quirks and auth | Encoded reviewed identifier, sanitized schema hash and input checks. Real envelope unknown |
+| POST /search | query, optionally provider | Multiple candidates use ranking, scoped search requires explicit candidates[].routeId. Ranking shapes are defensive parsers tested with mocks |
+| POST /call | route_id, path_params shown for GitHub | Only a reviewed parameter container and input allowed. No search or crawl binding verified |
+| POST /search/code | code string, async arrow | Reviewed read operation only. Helper syntax unconfirmed |
+| POST /execute | code string, async arrow | Approved read-only use only. Unrestricted code disabled |
 
-PRODUCK_BINDINGS is a private JSON object for reviewed read-only operations. Each entry in routes supplies id, service (Exa, Tavily or Firecrawl), task (search or links), input (a verified query or URL field), schemaHash (SHA-256 of sanitized schema JSON) and argsKey (the reviewed argument container). A shared argsKey may be supplied at the root. Legacy queryKey and routeKey, if present, must match query and route_id. No real candidate route IDs, hashes or input schemas have been confirmed. The schema check blocks changed candidates. Only government PDF links qualify for the local HTTPS downloader, which pins the address and refuses redirects.
+The hosted URL is https://agentic.tryproduck.com/mcp. The [Streamable HTTP lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) is implemented in src/integrations/produck/transport.ts. Initialize offers 2025-11-25, accepts the supported 2025 revisions, requires tool capability and sends notifications/initialized. The first tools/list page is restricted to search and execute with a compatible single code input. Other tools, unexpected constraints and unsupported schemas are ignored. JSON and bounded SSE responses are matched by ID. Tool errors stop normalization. Session IDs are private, reused during one run and terminated by a separately gated DELETE when issued. Missing grants, cancellation or exhaustion may prevent DELETE. No automatic reconnect or paid fallback through another transport. The mock server tests protocol handling. Actual tools, negotiation, compatibility with newer revisions, pagination and provider output remain unverified.
 
-## Credit control and next steps
+## Private operator configuration
 
-The operator manually confirmed **500 remaining**, independently of the initial allocation. Protect 250 for demo and emergency use. This session made zero authenticated Produck requests. This is not a remote balance check. No request-to-credit conversion is known.
+- Keep PRODUCK_LIVE_MODE and LLM_LIVE false for development. PRODUCK_TRANSPORT chooses REST or MCP. Set no reviewed grants until the operator has checked the exact operation, purpose, read-only status, service, credential connections, maximum and redacted payload.
+- PRODUCK_APPROVED_REQUESTS is a private JSON array of exact objects with transport, service, operation, payload and max. Unknown prices, missing grants and differences in payload fail closed. For the proposed catalog check the corresponding fields are REST, Produck, services, an empty object and a yet unknown positive integer maximum. No executable approval is supplied here. MCP approvals cover every method including initialize, notifications/initialized, tools/list, tools/call and close with the exact JSON-RPC params. A persistent grant remains effective until removed. Remove it immediately after the authorized run.
+- PRODUCK_BINDINGS contains routes with reviewed id, service, task (search or links), input, argsKey and schemaHash. The last is SHA-256 of the sanitized schema JSON. The argument container may be shared at the root. Optional output restricts link extraction to a specific property. Optional estimate influences ranking only. None of the candidate route IDs, provider access or schema hashes has been verified. Search selects reviewed matches by discovery order, recent failures, useful-link history and cost estimate. An eligible public index URL is passed to a separate attachment capability. Only approved official URLs qualify. A fallback provider alone cannot establish a complementary investigation.
+- MCP mappings use PRODUCK_MCP_PROGRAMS keyed by SHA-256 of JSON.stringify([operation,payload]). Each value has only code. PRODUCK_REVIEWED_CODE_SHA256 lists exact allowed source digests. The grammar allows one async zero-argument arrow calling a single helper on a flat JSON literal. No interpolation, free-form model code, loops or direct network access. No program ships with the repository because actual helpers remain unconfirmed.
+- LLM_APPROVED_DOCUMENTS contains comma-separated SHA-256 digests. Direct Gemini and Groq extraction needs separate model approval and LLM_LIVE=true during an approved live investigation. The adapter uses the Gemini Interactions response format with JSON schema and Groq chat completions strict JSON schema. Per-document coverage is at most eight chunks with a conservative byte and output allowance, plus the run call limit. This is an input budget, not a provider cost guarantee. No live model result was observed.
 
-Default settings disable all live work. The service requires PRODUCK_LIVE_MODE=true, a manually confirmed starting balance in PRODUCK_CONFIRMED_BALANCE and a conservative verified integer upper bound per router operation in PRODUCK_MAX_CHARGE. Each attempted router request reserves that upper bound atomically in SQLite before sending. Failed attempts retain their reservation. The ledger counts only this database. It cannot see billing from another client. Reconcile external spending before enabling it and keep the ledger persistent. Do not infer that a free or read-only operation has zero cost.
+## Ledger and recovery
 
-Concurrent identical operations share a promise. Local SQLite caches catalog, searches and schema responses for 24 hours and route responses for one hour. Cache hits are logged distinctly. Limit attempts to one per operation per run. The provider selector can try one alternate reviewed capability. The direct PDF reader can retry one transient failure. No automatic model or routing calls occur when opening a project.
+The operator previously reported 500 remaining. No fresh dashboard or remote balance was read. Preserve 250. PRODUCK_CONFIRMED_BALANCE must reflect a confirmed starting value. PRODUCK_MAX_CHARGE must cover every selected request including errors and MCP control traffic. PRODUCK_RUN_BUDGET defaults to at most 250 locally. MAX_EXTERNAL_CALLS caps external attempts at 15 or less. The ledger uses an atomic conditional SQLite insert, counts legacy spend, suppresses duplicate fingerprints per run and keeps failed or interrupted reservations. Two recent failures under one service key open a 60-second circuit. Catalog and discovery cache entries expire in 24 hours, executions in one hour. Cache hits record zero reservation. Cache entries are scoped by account key digest and logical payload, shared across transports. One alternate reviewed service may be considered. There is no automatic Produck retry.
 
-Offline preview command
-```powershell
-npx.cmd --no-install tsx scripts/produck-smoke.ts discover
-```
+The ledger separates estimates, reserved maxima, optional reported charges and unknowns. There is no confirmed wire field for billed credits. Reported values stay null. A reservation cannot protect against an inaccurate cap or spending outside this database. After all charges settle, confirm the exact dashboard balance manually and use `npx.cmd --no-install tsx scripts/reconcile.ts <confirmed-integer> --confirmed-settled` in the same DATABASE_PATH environment. Substitute the number before executing. This retains history, establishes a new accounting cutoff and cannot raise the configured ceiling. Never reconcile pending charges as free.
 
-| Proposed first operation | Details |
-| --- | --- |
-| Exact endpoint | GET https://agentic.tryproduck.com/api/v1/services |
-| Intended provider | Produck catalog only |
-| Purpose | Inspect and cache available services before selecting any external read |
+## First proposed operation · paused
+
+| Property | Value |
+|---|---|
+| Endpoint | GET https://agentic.tryproduck.com/api/v1/services |
+| Service and purpose | Produck catalog, verify access to discovery candidates |
+| Payload | No body or query. Bearer omitted |
 | Credentials | PRODUCK_API_KEY only |
-| Read-only | Yes, no external provider execution requested |
-| Credits | Undocumented and potentially billable |
+| Read-only | Yes |
+| Maximum credits | Unknown. Cannot prove the 250-credit floor |
 
-The first operation remains paused until the charge can be bounded within the reserve and the operator authorizes a live test. The smoke command also requires a trailing --approved argument for live access. Execution is a separate approval after the actual route and payload are known. The execute preview targets official MEA amendment lookup with at most three router requests on a cold cache. Its live path requires exactly one reviewed search provider to fit the three-request limit. The operator must confirm the service, payload, provider access and cost before running it. No external action or recording is claimed.
+No authorization requested while the price is unbounded. The published catalog is the agreed alternative. Run `npx.cmd --no-install tsx scripts/produck-smoke.ts discover` for offline preview. Live smoke requires both exact grants and a final --approved flag. A separate REST execute test would scope a search, read the selected schema and issue one reviewed POST /call. Its service, payload, provider credentials and cost must be known and approved first. No hosted discovery, model invocation, paid provider call or external publication occurred.

@@ -1,9 +1,13 @@
-# BidDelta 3.0 delivery plan
-The final implementation overrides control the architecture and credit policy. The numbered audit in PROGRESS.md maps the master requirements to evidence and blockers.
+# Release plan and disposition
 
-1. Persist isolated single-operator projects, profiles, source files, run checkpoints and checklist revisions.
-2. Connect bounded discovery, local PDF extraction, reference recovery and evidence comparison to project runs. Use the MEA historical packet and separate unseen input.
-3. Expose the workspace, investigation stream and review graph. Apply proposals transactionally and export saved records.
-4. Exercise the build, security boundaries, recovery and browser workflow. Prepare a single-instance deployment and demo. Gate paid verification separately.
+| Phase | Deliverable | Evidence and remaining gate |
+|---|---|---|
+| 1 | Audit before changes | REQUIREMENTS_TRACEABILITY.md records the baseline and acceptance criteria |
+| 2 | REST, MCP, ledger and selection | Transport and reservation tests. No hosted schema or paid operation witnessed |
+| 3 | Stages, document and business rules | ICAR and MEA cases, migration and conflict tests. Live models and general clause interpretation open |
+| 4 | Review and reporting | Browser and print rehearsal in TEST_REPORT.md |
+| 5 | Hardening | SECURITY_REVIEW.md and authenticated local restart. Container engine unavailable |
+| 6 | Regression, evaluation and CI | EVALUATION.md, GitHub workflow and TEST_REPORT.md. Hosted CI run requires publication |
+| 7 | Submission readiness | RELEASE_CHECKLIST.md and HACKATHON_SUBMISSION.md. Live evidence, video recording and external publication outstanding |
 
-The submission requires successful live execution through two distinct Produck services. Fixture evidence cannot satisfy that gate.
+Keep the release gate closed until a fresh confirmed balance and an enforceable ceiling allow exact payload approval. Verify the hosted MCP tool list, authenticated route schemas and provider connections, then capture distinct search and attachment contributions in one official investigation. Compare the archived citations with source pages, re-run the decision and export checks and record confirmed billing. Delivery of the video, repository and write-up requires separate publication authorization.

@@ -1,37 +1,22 @@
-# Architecture and API contract
+# Architecture and decisions
 
-One Next App Router process serves a React workspace, route handlers, an investigation worker and persisted Server-Sent Events. The route returns 202 and schedules work with Next after(). SQLite is accessed through Drizzle's libSQL driver and bound SQL expressions. The idempotent migration in migrations/001.sql is the database definition. It runs on initialization. Foreign keys, WAL, unique document hashes per project and a partial unique index for active runs protect the main invariants.
+## Single-operator workspace
 
-Source binaries are named by SHA-256 under the database directory's files subdirectory. Files are immutable by convention. The database contains extracted page text, hashes, retrieval times, version metadata, references, facts, excerpts, reviewed snapshots, mutable checklist revisions, tasks and decisions. Approval transactions check the project, latest run, pending state, evidence and revision. They read back the changed item and task before commit. The same decision can be replayed without repeating the update.
+The Next App Router serves a React workspace and an authenticated print route. Radix dialogs, Tailwind, Lucide and React Flow share the same workspace model. The API validates inputs with Zod. Browser code consumes local endpoints only. The Node server owns secrets, PDF storage, Drizzle queries and outbound network access.
 
-## Requests
+SQLite in WAL mode is the source of truth. SQL migrations are idempotent and run on initialization. See migrations/001.sql for projects, company profiles, run history, references, documents, facts, evidence, proposals, tasks, decisions and legacy spend. Migration 002 adds the execution ledger, reconciliations, decision notes, revision history and indexes. Migration 003 records the run context and phase transitions. The PDF files directory is adjacent to DATABASE_PATH. A digest identifies identical bytes and the project scopes document records.
 
-The base path is /api. Use JSON for write requests except PDF uploads. Include X-BidDelta set to 1 and a content length. The server checks the origin when present. Errors return a JSON error string. Data and API access share the workspace owner boundary.
+## Investigation lifecycle
 
-| Method and path | Input and result |
-| --- | --- |
-| GET, POST /projects | List summaries or create from title, tender, url, optional profile, checklist and demo flag. Returns id on creation. |
-| GET /projects/:id | Workspace, selected run and saved records. Optional run query selects a historical investigation. |
-| PUT /projects/:id/profile | Replace profile using the keys in src/model.ts. |
-| PUT /projects/:id/checklist | field, value, done and expected revision. Use revision 0 to add a field. |
-| POST /projects/:id/documents | Raw PDF bytes. Returns document id and quality. |
-| GET /documents/:id | Saved PDF. |
-| POST /projects/:id/investigate | Empty JSON object for offline work. An explicit live boolean requires configured access. Returns run id. |
-| GET /runs/:id, GET /runs/:id/events | Investigation snapshot or ordered SSE steps. Last-Event-ID resumes after that step. The finished event prompts refresh. |
-| POST /runs/:id/resume | Empty object. Latest failed or expired offline run only. |
-| GET /projects/:id/changes, /graph, /readiness | Decisions, graph data or deterministic readiness counts. |
-| POST /projects/:id/review | Save run as the review baseline. |
-| POST /changes/:id/approve, /reject | Project id in the project field. Saves the decision or returns conflict. |
-| GET /projects/:id/export | CSV by default. Use format=json for the report. |
+- An insert claims the unique running slot per project and records queued. Next after() starts bounded work. The client reads durable steps via SSE with Last-Event-ID and a final finished event. Reopening a project loads persisted events.
+- src/agent.ts captures project context, creates a bounded plan, ingests approved sources, schedules missing references and saves the queue. src/workflow.ts validates phase transitions and cancellation. The durable analysis result is completed or partial. An awaiting review phase remains while proposals are pending. The database records the outcome again when all decisions close.
+- The historical path begins with two locally stored MEA files. Its reviewed reference rule visits the relevant annex, and the agent loads the missing first corrigendum. src/historical.ts restricts reviewed clauses to the hash-pinned historical packet. Generic terms use labelled values, common eProcurement table text and an optional custom label. A hash match to the public ICAR file establishes provenance only.
+- The live path is disabled. When approved it ranks reviewed capabilities, restricts the provider and validates the schema fingerprint. It passes eligible official index pages to a different attachment service. Only local parsing of official PDFs can establish evidence. Transport rules and credit accounting are in PRODUCK_INTEGRATION.md.
+- Local PDF.js retains one text string per page. Gemini then Groq are optional approved extraction aids. Facts include raw value, normalized value, quote, page, clause when available, method and status. Chunk boundaries retain page numbers. Model excerpts never independently establish a binding term. No model generates executable code.
+- Comparison retains the original, preceding and latest recorded values and current draft. It flags conflicting same-version terms, inconsistent authorities, reversed known dates and different clauses. An absent term carries forward. Explicit removal requires a supported value. Arbitrary prose and ambiguous applicability need review. Financial differences are nominal same-currency changes. No monetary gain is inferred.
+- Findings and risk rationales persist in the run summary. A single transaction writes facts, evidence, work, proposals and the final snapshot. A decision checks project membership, latest run, evidence, proposal status and checklist revision. Approval resets done. Rejection leaves the checklist untouched. Edits invalidate pending proposals. Revision and decision details are durable.
+- Readiness is the number of matching verified entries marked done divided by assessed requirements. Every assessed item is treated as mandatory. Missing, conflicting, unsupported and pending work cannot be counted as satisfied. Completion is bounded to this assessment. It does not determine legal eligibility.
 
-## Evidence and planning
+## Limits
 
-The worker loads company and draft context, starts from available sources, follows numbered references and saves its queue and visited tasks after each retrieval. It stops on configured budgets. The default limits are 25 steps, 15 calls and 180 seconds. The operator's local external call limit may be lower. Time checks occur between tasks and network reads have their own timeouts. A long PDF parse can overrun the deadline. Offline recovery reopens saved documents. A live run must be explicitly started again.
-
-The golden fixture checks file hashes, GeM ID and reviewed clause patterns. It follows the second notice to Annex II in the first. The original terms for scope, payment and audit are transcribed in the issuer's comparison columns. Bidder questions do not establish amendments. The selected six fields are a limited readiness assessment. The earlier hardcopy dates conflict and remain visible in evidence.
-
-For other documents use text labels like `Issuer: Department A; EMD: INR 2500; Technical scope: 25 use cases;` and an explicit tender ID. A numbered amendment should begin with its title. For independently checked uploads, REVIEWED_PDFS can be a private JSON mapping from lowercase SHA-256 to a reviewed official HTTPS URL, configured before upload. Unattested uploads stay in review. Unambiguous dated, monetary and use-case fields from matched official records can be verified deterministically. Unsupported structures, missing sources, issuer ambiguity and conflicts need human review. Model values are candidates only. Explicit removal needs review. The engine does not infer legal eligibility.
-
-The latest applicable ordinal wins only when evidence permits it. Different values at the same final ordinal block approval. Absent amendment fields retain their history. Readiness divides verified, matching, explicitly completed items by all tracked requirements. Unknown applicability is conservatively included. Missing and unresolved rows block readiness. No rows means no assessment.
-
-The graph derives source, citation, requirement, impact, checklist and task nodes from the selected investigation and current checklist. Company profile values inform the review context. The implementation does not calculate full technical scores, perform OCR, interpret arbitrary RFP tables or guarantee a complete online search.
+Use one process and one durable volume. Network operations receive abort signals. Timeout checks and cancellation are cooperative between local steps. An in-flight parser or database write can take longer. A stale or failed local run can resume from its queue and stored documents. Live replay is disallowed. Select cancel on an abandoned active live run, reconcile charges and review a new plan first. The service has no external queue, scheduler, notifications or background monitoring.

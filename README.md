@@ -1,47 +1,35 @@
 # BidDelta 3.0
 
-BidDelta reviews a company's tender checklist against source documents. It follows references to earlier amendments, keeps page evidence and proposes individual corrections. An approved edit reopens work for its owner. No submission, signature or payment is performed.
+BidDelta checks a company’s bid against a chain of tender documents. It follows missing references, compares effective terms with the working checklist and reopens the responsible team’s work only after an operator approves a correction.
 
-## Run locally
+**Release status** · Offline workflow tested. Live Produck, Gemini, Groq and Docker runtime proof remain open. Keep the 250-credit reserve intact. No external execution is needed for the local demo.
 
-Use Node 22.20 or a compatible newer Node 22 with npm. From the repository root in PowerShell run
+## Start on Windows
+
+Use Node 22.20 and npm in this repository. For a clean checkout run
 
 ```powershell
 npm.cmd ci
-npm.cmd run seed
 npm.cmd run build
 npm.cmd start
 ```
 
-Open http://127.0.0.1:3000. For development use `npm.cmd run dev` instead of building and starting. The seed is optional. In an empty workspace choose **Load historical demo**. The demo reads bundled official PDFs without network access. It is a closed 2024 tender, and Meridian Systems is fictional.
+Open http://127.0.0.1:3000. Choose **Load historical demo** or select the existing historical project and run an investigation. Use `npm.cmd run dev` for local editing. The optional `npm.cmd run seed` adds a historical project to the configured database. Standalone scripts read process variables. Next also loads local environment files. Keep these files private.
 
-The local demo needs no key. Keep an existing .env or .env.local private. See [.env.example](.env.example). Next loads both. The standalone seed and tests do not load Next environment files. Export DATABASE_PATH into the process if you use a custom location with the seed.
+## Use the workspace
 
-## Review a tender
+1. Enter a project name, tender ID, department, reviewed official URL or uploaded PDF in **New tender**. Include the exact ID to establish identity. Add existing company terms and edit the company profile. Without a reviewed live plan, a title or URL alone leaves an evidence gap.
+2. Attach unlocked text PDFs under **Documents**. **Run investigation** uses local evidence by default. Watch the investigation timeline and inspect missing references. An unsupported document or unconfirmed tender remains open for review.
+3. Open the executive summary, table or impact graph. Inspect the exact quote, page, version and provenance. Review the proposed edit and enter a rationale. Approval changes the checklist and reopens the task. Record completion separately.
+4. Inspect **Activity** for decisions and revisions, **Integrations** for recorded operations and the run selector for previous findings. **Export** provides current CSV, investigation JSON and a print view with the selected investigation and current checklist.
 
-1. Choose **New tender**, enter the project name and a bid ID, source URL or PDF. Expand the checklist for existing values. Edit the company profile in the sidebar. Each project has its own company record.
-2. Add PDFs in **Documents**. Use text PDFs up to 25 MB each. Start the investigation. The timeline names missing references. An ID or URL alone in offline mode produces a partial result. It never loads another tender's findings.
-3. Inspect a requirement or graph node. Compare the evidence to the source pages. Review each proposal individually. **Checklist** lets the reviewer edit values and explicitly complete work. Approval alone cannot satisfy a requirement.
-4. Mark a run reviewed to compare later results. Use the run menu to see previous evidence. Current checklist and activity remain current. Export a checklist CSV or JSON report.
+For a second offline case, create a project with ID `2026_DARE_937190_1` and attach `fixtures/circot.pdf`. Its public file digest is pinned. Expect a partial review. The official PDF contains more obligations than the eight annotated fields.
 
-Open **Investigation → Published Produck catalog** to see the three shortlisted services and the authentication types listed in the public quickstart. The same preview is available with `npx.cmd --no-install tsx scripts/produck-smoke.ts discover`. The preview reads a bundled snapshot without checking account access or calling the router.
+## Verification and operating guides
 
-Read [the integration record](PRODUCK_INTEGRATION.md) before any live operation. [Architecture](ARCHITECTURE.md) covers supported document formats and limits. [Progress and release audit](PROGRESS.md), [test report](TEST_REPORT.md) and [demo script](DEMO.md) track the submission.
+- [Traceability](REQUIREMENTS_TRACEABILITY.md), [plan](IMPLEMENTATION_PLAN.md), [progress](PROGRESS.md) and [release gates](RELEASE_CHECKLIST.md)
+- [Architecture](ARCHITECTURE.md), [API](API_CONTRACTS.md), [Produck](PRODUCK_INTEGRATION.md) and [private settings template](.env.example)
+- [Security](SECURITY_REVIEW.md), [deployment](DEPLOYMENT.md), [test commands](TEST_REPORT.md) and [evaluation](EVALUATION.md)
+- [Demo scripts](DEMO.md), [submission draft](HACKATHON_SUBMISSION.md) and [release report](RELEASE_REPORT.md)
 
-## Checks
-
-```powershell
-npm.cmd run check
-npm.cmd run lint
-npm.cmd test
-npm.cmd run build
-npm.cmd run e2e
-```
-
-Playwright uses installed Chrome, an isolated SQLite file, and a free loopback port. Set CHROME_CHANNEL to msedge if necessary. It starts and stops its own production server. Do not run another build or dev server against .next during this check.
-
-## Deployment
-
-Run `docker compose up --build` on a machine running Docker with Linux containers. Compose binds port 3000 to loopback and persists /app/data on the workspace volume. Load the fixture from the UI. Keep a single instance, persist and back up the entire volume, and stop the process before copying SQLite files.
-
-For remote access set a long random ASCII WORKSPACE_PASSWORD on the server, use Basic username `owner`, and terminate HTTPS at a trusted reverse proxy with SSE buffering disabled. Keep the upstream inaccessible directly. This is a single operator workspace. Do not share an instance across untrusted bidders. The provided Compose configuration disables paid integrations. Verify access controls and storage on the host before accepting sensitive files.
+The MEA packet is a selected closed historical case and the company is fictional. BidDelta never submits bids, signs documents, initiates payments or guarantees eligibility.

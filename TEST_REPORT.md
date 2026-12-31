@@ -1,31 +1,39 @@
-# Verification report · 31 December 2026
+# Verification record · 31 December 2026
 
-The production Next.js build, strict TypeScript, ESLint, 12 Vitest cases across two suites, and Chrome Playwright passed locally. The Playwright script created an isolated SQLite database, started the production server on an available loopback port, checked project creation and an unseen ID, then investigated a separate historical project. It observed the event stream and replay with Last-Event-ID, navigated the graph and evidence, approved scope, reloaded the page, verified a reopened task, downloaded CSV and checked 390px viewport width. The retry on a free port fixed an initial server collision.
+All tests ran locally on Windows with Node 22.20. The test suite uses fresh SQLite paths. Vitest simulates external HTTP calls with test keys, a mocked approval plan for transport tests and a separate real preflight test. The browser and restart scripts force both live flags off. No external credentials are required.
 
-## Historical packet
+| Check | Observed result |
+|---|---|
+| `npm.cmd run check` | Passed strict TypeScript |
+| `npm.cmd run lint` | Passed ESLint |
+| `npm.cmd test` | 26 passed across five files. One formatted release run took 3.75 seconds |
+| `npx.cmd --no-install tsx scripts/produck-smoke.ts discover` | Read 55 public records locally and displayed three candidates. No network |
+| `npm.cmd run build` | Production Next 15.5.31 build passed, including /report |
+| `npm.cmd run e2e` | Headless installed Chrome against a fresh production server passed |
+| `node scripts/persistence.mjs` | Authenticated production restart passed. Anonymous health and document reads returned 401 |
+| `npm.cmd audit --omit=dev` | Zero reported after fixes |
+| `docker compose config --quiet` | Passed with a temporary password. Engine unavailable, no container runtime result |
+| Local seeded production preview | Health ok, live false, 3 PDFs, 6 findings, 19 evidence entries, 2 proposals and zero provider execution records |
 
-| Metric | Observed result |
-| --- | --- |
-| Proposed corrections against the two annotated stale entries | 2 true positives, 0 false positives, 0 missed |
-| Precision and recall on that pair | 2/2 each |
-| Canonical findings with excerpt and page checks | 6/6 |
-| Explicitly unchanged deposit amount preserved | 1/1 |
-| Missing reference recovered from the fixture | 1/1 |
-| Golden run completed | 1/1 in the measured test |
-| Duration stored at analysis completion | 405 ms in one local run before final transaction |
-| Unresolved evidence in that packet | 0 |
-| Readiness before approval | 3 of 6 satisfied, 2 outdated, 1 missing |
-| Duplicate approval prevented | 1 repeat produced no additional audit decision |
-| Real Produck discovery and provider executions | 0 and 0 |
+Browser coverage includes CSRF rejection, an unseen project with no evidence, offline catalog, SSE replay after a cursor, the recovered reference, graph filtering, evidence inspection, rationale and notes, individual approval, reload, reopened work, CSV contents, the selected print report and navigation at 390 pixels. The desktop and mobile screenshots and first two pages of the four-page PDF rehearsal were visually inspected. Test artifacts remain in ignored data/. No live provider success is implied.
 
-These results cover a curated historical case, not general procurement accuracy or network performance. The hardcopy EMD delivery task is missing from the fictional draft. Approving one correction keeps the satisfied count at three.
+## Reproduce from the repository root
 
-## Scope and failures
+```powershell
+npm.cmd ci
+$env:DATABASE_PATH='data/local-verification/workspace.db'
+$env:PRODUCK_LIVE_MODE='false'
+$env:LLM_LIVE='false'
+npm.cmd run check
+npm.cmd run lint
+npm.cmd test -- --reporter=verbose
+npm.cmd run build
+npm.cmd run e2e
+node scripts/persistence.mjs
+```
 
-- Vitest covers normalization, duplicate files, malformed and empty PDFs, circular reference deduplication, incomplete chains, competing values, source checks, missing fields, prompt-like document text, stale versions, repeated approvals, rejection, repeat investigations, resuming a failed run and CSV formula escaping.
-- The second PDF case is synthetic, contains its own ID, and stays partial for missing evidence. A separate unseen labelled example checks field comparison with an official-source test double. No unseen live tender was fetched.
-- The offline CLI and tests loaded 55 published provider records, including the Exa, Firecrawl and Tavily entries. No authenticated catalog call took place. The separate catalog response summary test checks that only recognized names and counts reach the console.
-- Mocked fetch covers provider ranking, provider-scoped route discovery, rejection of IDs in unrelated text, a simulated schema mismatch, successful alternative selection, caching and credit reservation. One of one simulated route failures recovered. A simulated model timeout exercises fallback and rejects an unsupported excerpt. No live provider success, workflow replay timing or general recovery rate is established.
-- Docker Compose configuration passed validation. Docker Desktop's Linux engine was unavailable. Image startup and external hosting remain unverified. No load, penetration or cross-browser testing was performed.
+Use installed Chrome, or set `$env:CHROME_CHANNEL='chromium'` after `npx.cmd playwright install chromium`. The GitHub workflow installs dependencies and Chromium on Linux and runs the offline checks without project secrets. Hosted CI was not run. A clean CI install and a Docker image remain unverified. The scripts run against isolated databases but share the local PDF folder when their DB paths have the same parent.
 
-Reproduce from [README](README.md). Browser screenshots and disposable databases live under ignored data/.
+## Limits
+
+See EVALUATION.md for the exact samples. No real Produck traffic, MCP negotiation, Gemini/Groq response, external performance trace, cloud deployment, independently reviewed ground truth or organizer submission has been verified. The cancellation unit test covers queued cancellation. Mid-parser interruption, process kills during a paid request and all government portal variations were not exercised.
