@@ -1,5 +1,5 @@
 import { advance, controllers } from "./workflow";
-import { sql, write, one, rows, db, check, uid, json, Problem } from "./db";
+import { sql, write, one, rows, database, check, uid, json, Problem } from "./db";
 import { workspace } from "./store";
 import { compare, extractFacts } from "./analysis";
 import {
@@ -8,9 +8,10 @@ import {
   savePdf,
   download,
   matchesTender,
+  pdfLink,
 } from "./documents";
 import { discover, closeRun, modelFacts, type Log } from "./runtime";
-import type { DocumentData, Run, Summary, Fact } from "./model";
+import type { DocumentData, Run, Summary, Fact, DiscoveryHop } from "./model";
 const bound = (value: string | undefined, max: number) =>
   Math.max(1, Math.min(Number(value) || max, max));
 const timeout = bound(process.env.AGENT_TIMEOUT_MS, 180000);
@@ -120,6 +121,8 @@ export async function investigate(id: string) {
     );
     await advance(id, "retrieving");
     const docs = new Map<string, DocumentData>();
+    const paths = new Map<string, DiscoveryHop[]>();
+    const discovery: NonNullable<Summary["discovery"]> = [];
     const add = async (d: DocumentData) => {
       if (docs.has(d.hash)) return;
       docs.set(d.hash, d);
@@ -188,23 +191,27 @@ export async function investigate(id: string) {
           if (task.startsWith("fixture:"))
             await add(await fixture(w, Number(task.slice(8))));
           else if (live) {
-            if (
-              task.startsWith("search:") ||
-              !task.toLowerCase().endsWith(".pdf")
-            ) {
+            if (task.startsWith("search:") || !pdfLink(task)) {
               await advance(id, "discovering");
               const goal = `${w.tender || w.title} ${w.profile.department || ""} official government PDF ${task.startsWith("search:") ? task.slice(7) : "attachments"}`;
-              state.queue.push(
-                ...(await discover(
-                  id,
-                  goal,
-                  task.startsWith("search:") ? "" : task,
-                  call,
-                  log,
-                  "",
-                  signal,
-                )),
+              const candidates = await discover(
+                id,
+                goal,
+                task.startsWith("search:") ? "" : task,
+                call,
+                log,
+                "",
+                signal,
+                paths,
               );
+              if (!candidates.length) {
+                state.missing.push("No eligible PDF returned for " + goal);
+                await log(
+                  "Discovery incomplete",
+                  "Review the route activity and supply the missing document.",
+                );
+              }
+              state.queue.push(...candidates);
             } else {
               call();
               await log("Local PDF download", task);
@@ -238,8 +245,13 @@ export async function investigate(id: string) {
                 );
               }
               const doc = await savePdf(w, bytes, finalUrl);
-              if (doc.authority === "Official") await add(doc);
-              else state.missing.push("Unconfirmed tender ID · " + doc.version);
+              if (doc.authority === "Official") {
+                const hops = paths.get(task);
+                if (hops && !docs.has(doc.hash))
+                  discovery.push({ document: doc.id, hops });
+                await add(doc);
+              } else
+                state.missing.push("Unconfirmed tender ID · " + doc.version);
             }
           }
         } catch (e) {
@@ -249,10 +261,7 @@ export async function investigate(id: string) {
           );
           await log("Retrieval incomplete", state.missing.at(-1));
         }
-        if (
-          live &&
-          (task.startsWith("search:") || !task.toLowerCase().endsWith(".pdf"))
-        )
+        if (live && (task.startsWith("search:") || !pdfLink(task)))
           await advance(id, "retrieving");
         state.seen.push(task);
       }
@@ -377,6 +386,7 @@ export async function investigate(id: string) {
       ? (await workspace(w.id, w.reviewed!)).docs.map((d) => d.id)
       : [];
     const summary: Summary = {
+      ...(live ? { discovery } : {}),
       documents: [...docs.values()].map((d) => d.id),
       references: await rows(
         sql`select document,target,resolved from document_references where run=${id}`,
@@ -396,6 +406,7 @@ export async function investigate(id: string) {
       state.missing.length || verified < findings.length
         ? "partial"
         : "completed";
+    const db = await database();
     await db.transaction(async (tx) => {
       signal.throwIfAborted();
       check(

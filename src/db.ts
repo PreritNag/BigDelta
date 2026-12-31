@@ -6,18 +6,32 @@ import { dirname, resolve } from "node:path";
 export { sql };
 export const path = resolve(process.env.DATABASE_PATH || "data/biddelta.db");
 export const files = dirname(path) + "/files";
-mkdirSync(files, { recursive: true });
-const client = createClient({ url: "file:" + path.replaceAll("\\", "/") });
-export const db = drizzle(client);
-export const ready = client.executeMultiple(
-  readFileSync("migrations/001.sql", "utf8") +
-    "\n" +
-    readFileSync("migrations/002.sql", "utf8") +
-    "\n" +
-    readFileSync("migrations/003.sql", "utf8"),
-);
+async function connect() {
+  mkdirSync(files, { recursive: true });
+  const client = createClient({ url: "file:" + path.replaceAll("\\", "/") });
+  try {
+    await client.executeMultiple(
+      ["001", "002", "003"]
+        .map((id) => readFileSync("migrations/" + id + ".sql", "utf8"))
+        .join("\n"),
+    );
+    return drizzle(client);
+  } catch (error) {
+    client.close();
+    throw error;
+  }
+}
+// Next imports route modules in multiple build workers. Open SQLite only
+// when serving data, and share the first migration across concurrent reads.
+let connection: ReturnType<typeof connect> | undefined;
+export function database() {
+  return (connection ??= connect().catch((error) => {
+    connection = undefined;
+    throw error;
+  }));
+}
 export async function rows<T>(q: SQL) {
-  await ready;
+  const db = await database();
   return db.all<T>(q);
 }
 export async function one<T>(q: SQL) {
@@ -26,7 +40,7 @@ export async function one<T>(q: SQL) {
   return row;
 }
 export async function write(q: SQL) {
-  await ready;
+  const db = await database();
   return db.run(q);
 }
 export class Problem extends Error {

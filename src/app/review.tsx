@@ -141,6 +141,56 @@ export function Evidence({ w, f }: { w: Workspace; f: Finding }) {
     </>
   );
 }
+export function DiscoveryEvidence({ w }: { w: Workspace }) {
+  if (w.selected?.mode !== "Live" || !w.summary) return null;
+  const records = w.summary.discovery ?? [];
+  return (
+    <>
+      <h2>How the agent found each PDF</h2>
+      {!records.length && (
+        <p>No provider result was traced to a new matching PDF in this run.</p>
+      )}
+      {records.map(({ document, hops }) => {
+        const doc = w.docs.find((d) => d.id === document);
+        if (!doc) return null;
+        return (
+          <div className="excerpt" key={document}>
+            <a
+              href={"/api/documents/" + document}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {doc.version} · {doc.quality} ↗
+            </a>
+            <ol>
+              {hops.map((h) => {
+                const call = w.executions.find((c) => c.id === h.execution);
+                return (
+                  <li key={h.execution}>
+                    <b>{call?.service || "Unknown service"}</b> ·{" "}
+                    {h.task === "search"
+                      ? "Tender search"
+                      : "Attachment lookup"}{" "}
+                    · {call?.transport} ·{" "}
+                    {call?.status === "cached"
+                      ? "cached result"
+                      : call?.status === "success"
+                        ? "fresh response"
+                        : "unconfirmed"}
+                    <br />
+                    <small>
+                      Operation #{h.execution} · {h.route} · {h.url}
+                    </small>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        );
+      })}
+    </>
+  );
+}
 export function Inspector({ w }: { w: Workspace }) {
   const x = w.executions,
     summary = w.summary;
@@ -157,6 +207,7 @@ export function Inspector({ w }: { w: Workspace }) {
             "Run an investigation to record an objective."}
         </p>
         <p>{w.phases.map((p) => p.stage).join(" → ")}</p>
+        <DiscoveryEvidence w={w} />
         <div className="traceStats">
           <div>
             <small>Reserved ceiling</small>
@@ -189,7 +240,7 @@ export function Inspector({ w }: { w: Workspace }) {
         {x.map((c) => (
           <details className="event" key={c.id} open>
             <summary>
-              {c.transport} · {c.service} / {c.operation} · {c.status}
+              #{c.id} · {c.transport} · {c.service} / {c.operation} · {c.status}
             </summary>
             <p>
               {stamp(c.started)} · {c.ms === null ? "No timing" : c.ms + " ms"}{" "}

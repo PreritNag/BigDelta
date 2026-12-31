@@ -38,6 +38,9 @@ export function official(s: string) {
     return false;
   }
 }
+export function pdfLink(url: string) {
+  return official(url) && /\.pdf$/i.test(new URL(url).pathname);
+}
 export async function download(
   url: string,
   timeout: number,

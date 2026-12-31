@@ -1,4 +1,4 @@
-import { db, ready, rows, one, write, check, sql, uid, json } from "./db";
+import { database, rows, one, write, check, sql, uid, json } from "./db";
 import {
   input,
   demoInput,
@@ -25,7 +25,7 @@ export async function create(raw: unknown) {
     400,
   );
   const id = uid();
-  await ready;
+  const db = await database();
   await db.transaction(async (tx) => {
     await tx.run(
       sql`insert into projects values(${id},${p.title},${p.tender},${p.url},${Number(p.demo)},${Date.now()},null)`,
@@ -61,6 +61,7 @@ export async function edit(
   revision: number,
 ) {
   await project(id);
+  const db = await database();
   await db.transaction(async (tx) => {
     const current = await tx.get<Item>(
       sql`select * from checklist_items where project=${id} and field=${field}`,
@@ -158,7 +159,7 @@ export async function decide(
   notes = "",
   rationale = "",
 ) {
-  await ready;
+  const db = await database();
   return db.transaction(
     async (tx) => {
       const p = await tx.get<

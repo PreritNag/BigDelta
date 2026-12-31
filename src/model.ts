@@ -164,7 +164,14 @@ export type Run = {
   mode: string;
 };
 export type Step = { id: number; at: number; title: string; detail: string };
+export type DiscoveryHop = {
+  execution: number;
+  route: string;
+  task: "search" | "links";
+  url: string;
+};
 export type Summary = {
+  discovery?: { document: string; hops: DiscoveryHop[] }[];
   documents?: string[];
   references?: { document: string; target: string; resolved: number }[];
   findings: Finding[];

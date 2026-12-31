@@ -2,7 +2,7 @@ import { z } from "zod";
 import { notFound } from "next/navigation";
 import { workspace } from "../../store";
 import { labels } from "../../model";
-import { Brief, executive } from "../review";
+import { Brief, DiscoveryEvidence, executive } from "../review";
 import Print from "./print";
 export const dynamic = "force-dynamic";
 export default async function Report({
@@ -31,6 +31,7 @@ export default async function Report({
       </p>
       <h2>Executive summary</h2>
       <Brief w={w} />
+      <DiscoveryEvidence w={w} />
       <h2>Document register and amendment sequence</h2>
       {docs.map((d) => (
         <div key={d.id}>

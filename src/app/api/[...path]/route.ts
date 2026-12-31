@@ -15,7 +15,7 @@ import {
 } from "../../../store";
 import { start, resume, investigate } from "../../../agent";
 import { readiness } from "../../../analysis";
-import { limit, savePdf } from "../../../documents";
+import { digest, limit, savePdf } from "../../../documents";
 import { fields, profileSchema, type Step, type Run } from "../../../model";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -65,7 +65,7 @@ async function stream(req: Request, id: string) {
     {
       headers: {
         "Content-Type": "text/event-stream",
-        "Cache-Control": "no-cache, no-transform",
+        "Cache-Control": "private, no-store, no-transform",
         "X-Accel-Buffering": "no",
         "Content-Encoding": "identity",
       },
@@ -103,14 +103,15 @@ async function handler(
     if (!get && action === "documents") allow("pdf", 12);
     if (!get && action === "investigate") allow("runs", 10);
     if (!get) {
-      const origin = req.headers.get("origin");
+      const origin = req.headers.get("origin"),
+        site = req.headers.get("sec-fetch-site"),
+        protocol =
+          req.headers.get("x-forwarded-proto") || url.protocol.slice(0, -1);
       check(
-        origin !== "null" && req.headers.get("sec-fetch-site") !== "cross-site",
-        "Cross-origin request refused",
-        403,
-      );
-      check(
-        !origin || new URL(origin).host === req.headers.get("host"),
+        (!site || site === "same-origin" || site === "none") &&
+          (origin === null ||
+            ((protocol === "http" || protocol === "https") &&
+              origin === protocol + "://" + req.headers.get("host"))),
         "Cross-origin request refused",
         403,
       );
@@ -262,7 +263,10 @@ async function handler(
       const d = await one<{ hash: string }>(
         sql`select hash from documents where id=${id}`,
       );
-      return new Response(new Uint8Array(readFileSync(files + "/" + d.hash)), {
+      check(/^[a-f0-9]{64}$/.test(d.hash), "Invalid evidence record");
+      const pdf = readFileSync(files + "/" + d.hash);
+      check(digest(pdf) === d.hash, "Evidence integrity check failed");
+      return new Response(new Uint8Array(pdf), {
         headers: {
           "Content-Type": "application/pdf",
           "Content-Disposition": 'inline; filename="source.pdf"',

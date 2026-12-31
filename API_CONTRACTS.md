@@ -19,8 +19,10 @@ One operator owns the entire instance. All routes share the middleware policy in
 | GET /projects/{id}/changes, /graph, /readiness | optional run | proposals, graph inputs or checklist counts |
 | POST /changes/{proposal}/approve or /reject | project, optional notes up to 1500 and rationale up to 500 characters | approved or rejected. Same decision idempotent |
 | POST /projects/{id}/review | run | records baseline if it belongs to the project and has a summary |
-| GET /documents/{id} | none | private PDF. Browser links use #page=N |
+| GET /documents/{id} | none | Private PDF after digest validation, 409 on integrity mismatch. Browser links use #page=N |
 | GET /projects/{id}/export | format=csv or json, optional run | current checklist with historical evidence or full workspace snapshot |
 | GET /report outside /api | project and run | authenticated print page with selected investigation and current progress |
+
+Live summaries can include `discovery`. Each record names a document and an ordered list of hops with the route, task, returned URL and execution ID. Resolve each ID against the same run’s `executions` to distinguish cached results from fresh responses. An absent trail gives no evidence of a provider contribution. Middleware can return plain text on 401, 403 and 503.
 
 Field names and Zod definitions live in src/model.ts. Project edits use current data. Profile and checklist inputs for new investigations are snapshotted. Reported credit absence means unknown, even after a successful HTTP response. External wire contracts are in PRODUCK_INTEGRATION.md.

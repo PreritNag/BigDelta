@@ -135,7 +135,10 @@ export class Hosted implements Transport {
           ...(this.signal ? [this.signal] : []),
         ]),
       });
-      check(response.ok, "MCP request rejected");
+      if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
+        check(false, "MCP request rejected");
+      }
       if (method === "initialize")
         this.session =
           z

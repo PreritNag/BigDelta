@@ -1,6 +1,6 @@
+PRAGMA busy_timeout=5000;
 PRAGMA journal_mode=WAL;
 PRAGMA foreign_keys=ON;
-PRAGMA busy_timeout=5000;
 CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY,title TEXT NOT NULL,tender TEXT NOT NULL,url TEXT NOT NULL,demo INTEGER NOT NULL,created INTEGER NOT NULL, reviewed TEXT);
 CREATE TABLE IF NOT EXISTS company_profiles(project TEXT PRIMARY KEY REFERENCES projects,profile TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS agent_runs(id TEXT PRIMARY KEY,project TEXT NOT NULL REFERENCES projects,status TEXT NOT NULL,mode TEXT NOT NULL,started INTEGER NOT NULL,updated INTEGER NOT NULL,checkpoint TEXT NOT NULL,summary TEXT);

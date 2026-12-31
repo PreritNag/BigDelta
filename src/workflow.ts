@@ -1,4 +1,4 @@
-import { check, write, sql, db, ready } from "./db";
+import { check, write, sql, database } from "./db";
 const paths = {
   queued: ["planning"],
   planning: ["discovering", "retrieving"],
@@ -26,7 +26,7 @@ export async function advance(run: string, stage: Stage) {
   check(r.rowsAffected, "Run cancelled or invalid investigation stage");
 }
 export async function cancel(run: string) {
-  await ready;
+  const db = await database();
   await db.transaction(async (tx) => {
     const r = await tx.run(
       sql`update agent_runs set status='cancelled',updated=${Date.now()} where id=${run} and status='running'`,

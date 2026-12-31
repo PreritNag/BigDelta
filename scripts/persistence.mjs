@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process";
 import { strict as assert } from "node:assert";
 import { once } from "node:events";
+import { writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { createServer } from "node:net";
 const listener = createServer().listen(0, "127.0.0.1");
 await once(listener, "listening");
@@ -32,6 +34,7 @@ for (let i = 0; i < 2; i++) {
         ...process.env,
         DATABASE_PATH: path,
         WORKSPACE_PASSWORD: password,
+        REQUIRE_AUTH: "true",
         PRODUCK_LIVE_MODE: "false",
         LLM_LIVE: "false",
       },
@@ -68,10 +71,23 @@ for (let i = 0; i < 2; i++) {
       assert.equal(w.summary.findings.length, 6);
       assert.equal(w.docs.length, 3);
       assert.equal((await fetch(base + "documents/" + doc)).status, 401);
-      const pdf = Buffer.from(
-        await (await request("documents/" + doc)).arrayBuffer(),
-      );
+      const evidence = await request("documents/" + doc);
+      assert.equal(evidence.headers.get("content-security-policy"), "sandbox");
+      assert.match(evidence.headers.get("cache-control"), /no-store/);
+      const pdf = Buffer.from(await evidence.arrayBuffer());
       assert.equal(pdf.toString("ascii", 0, 5), "%PDF-");
+      const hash = w.docs.find((d) => d.id === doc).hash;
+      assert.match(hash, /^[a-f0-9]{64}$/);
+      const file = join(dirname(path), "files", hash);
+      try {
+        writeFileSync(file, "changed test file");
+        assert.equal(
+          (await fetch(base + "documents/" + doc, { headers })).status,
+          409,
+        );
+      } finally {
+        writeFileSync(file, pdf);
+      }
       console.info(
         "Authenticated health, private PDF and SQLite history survived server restart.",
       );

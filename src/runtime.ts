@@ -2,14 +2,15 @@ import { bounded } from "./integrations/produck/limit";
 import { program } from "./integrations/produck/program";
 import { z } from "zod";
 import { rest, Hosted, type Operation } from "./integrations/produck/transport";
-import { reliability, reserve } from "./integrations/produck/ledger";
+import { budget, reliability, reserve } from "./integrations/produck/ledger";
+import { preflight } from "./integrations/produck/approval";
 import {
   candidateNames,
   publishedCatalog,
 } from "./integrations/produck/catalog";
-import { digest, official } from "./documents";
+import { digest, official, pdfLink } from "./documents";
 import { check, json, sql, rows, write, Problem } from "./db";
-import { fields, labels, type DocumentData } from "./model";
+import { fields, labels, type DocumentData, type DiscoveryHop } from "./model";
 import { makeFact } from "./analysis";
 export type Log = (title: string, detail?: string) => Promise<void>;
 const providers = new Map(
@@ -50,16 +51,50 @@ function config() {
   }
 }
 const cap = () => Number(process.env.PRODUCK_MAX_CHARGE);
-export function enabled() {
+function configured() {
+  const balance = Number(process.env.PRODUCK_CONFIRMED_BALANCE);
   return !!(
-    process.env.PRODUCK_API_KEY &&
+    process.env.PRODUCK_API_KEY?.trim() &&
     process.env.PRODUCK_APPROVED_REQUESTS &&
     process.env.PRODUCK_LIVE_MODE === "true" &&
-    Number(process.env.PRODUCK_CONFIRMED_BALANCE) >= 250 + cap() &&
+    Number.isSafeInteger(balance) &&
+    balance <= 500 &&
+    balance >= 250 + cap() &&
+    Number.isSafeInteger(budget()) &&
+    budget() >= cap() &&
+    budget() <= 250 &&
     config()?.routes.length &&
     Number.isSafeInteger(cap()) &&
     cap() > 0
   );
+}
+export function enabled() {
+  if (!configured()) return false;
+  try {
+    const transport = process.env.PRODUCK_TRANSPORT || "REST";
+    const grants = JSON.parse(process.env.PRODUCK_APPROVED_REQUESTS!);
+    if (!Array.isArray(grants)) return false;
+    const operations = new Set(
+      grants
+        .filter((g) => g?.transport === transport && g.max === cap())
+        .map((g) => g.operation),
+    );
+    if (transport === "REST")
+      return ["search", "route", "call"].every((op) => operations.has(op));
+    return (
+      transport === "MCP" &&
+      !!process.env.PRODUCK_MCP_PROGRAMS &&
+      !!process.env.PRODUCK_REVIEWED_CODE_SHA256 &&
+      [
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+      ].every((op) => operations.has(op))
+    );
+  } catch {
+    return false;
+  }
 }
 export function charge(key: string) {
   return reserve({
@@ -86,22 +121,7 @@ export async function closeRun(run: string, log: Log) {
   }
 }
 const inflight = new Map<string, Promise<unknown>>();
-export async function request(...args: Parameters<typeof send>) {
-  const key = digest(json([process.env.PRODUCK_API_KEY, ...args.slice(1, 3)]));
-  const pending = inflight.get(key);
-  if (pending) {
-    await args[4]("Duplicate request suppressed");
-    return pending;
-  }
-  const next = send(...args);
-  inflight.set(key, next);
-  try {
-    return await next;
-  } finally {
-    inflight.delete(key);
-  }
-}
-async function send(
+export async function request(
   run: string,
   op: Operation,
   payload: Record<string, unknown>,
@@ -111,11 +131,53 @@ async function send(
   signal?: AbortSignal,
   estimate?: number,
 ) {
-  const key = digest(json([process.env.PRODUCK_API_KEY, op, payload]));
-  const [hit] = await rows<{ value: string }>(
-    sql`select value from cache where key=${key} and created>${Date.now() - (op === "call" || op === "execute" ? 3600000 : 86400000)}`,
+  signal?.throwIfAborted();
+  const transport = process.env.PRODUCK_TRANSPORT || "REST";
+  check(
+    transport === "MCP" || transport === "REST",
+    "Unknown Produck transport",
   );
-  const transport = process.env.PRODUCK_TRANSPORT === "MCP" ? "MCP" : "REST";
+  check(
+    process.env.PRODUCK_API_KEY?.trim() &&
+      process.env.PRODUCK_LIVE_MODE === "true",
+    "Live disabled",
+  );
+  const tool = op === "call" || op === "execute" ? "execute" : "search";
+  let reviewed: { code: string } | undefined;
+  if (transport === "MCP") {
+    const mapping =
+      op === "execute" || op === "search/code"
+        ? payload
+        : JSON.parse(process.env.PRODUCK_MCP_PROGRAMS || "{}")[
+            digest(json([op, payload]))
+          ];
+    check(mapping, "No reviewed MCP mapping for this operation");
+    reviewed = { code: program(mapping) };
+    preflight("MCP", service, "tools/call", {
+      name: tool,
+      arguments: reviewed,
+    });
+  } else {
+    preflight("REST", service, op, payload);
+  }
+  // Re-check authorization even when no wire request is needed. Do not let a
+  // cached REST result stand in for a new MCP program or another service.
+  const key = digest(
+    json([
+      process.env.PRODUCK_API_KEY,
+      transport,
+      service,
+      op,
+      payload,
+      reviewed,
+    ]),
+  );
+  const pending = inflight.get(key);
+  if (pending) {
+    await log("Duplicate request suppressed");
+    await pending;
+    signal?.throwIfAborted();
+  }
   const entry = {
     run,
     service,
@@ -130,60 +192,72 @@ async function send(
           : Object.keys(payload).join(", ") || "catalog",
     estimate,
   };
-  if (hit) {
-    await reserve(entry, true);
-    await log("Cached " + op, "No network request");
-    return JSON.parse(hit.value) as unknown;
-  }
-  const start = Date.now();
-  await log("Produck · " + op, transport + " · " + service);
-  signal?.throwIfAborted();
-  let response: unknown;
-  if (transport === "MCP") {
-    const reviewed =
-      op === "execute" || op === "search/code"
-        ? payload
-        : JSON.parse(process.env.PRODUCK_MCP_PROGRAMS || "{}")[
-            digest(json([op, payload]))
-          ];
-    check(reviewed, "No reviewed MCP mapping for this operation");
-    program(reviewed);
-    let client = sessions.get(run);
-    if (!client) {
-      client = new Hosted(run, signal, tick);
-      sessions.set(run, client);
-      const capabilities = await client.open();
-      await log("MCP schema matches", capabilities.join(", ") || "None");
-    }
-    response = await client.invoke(
-      op === "call" || op === "execute" ? "execute" : "search/code",
-      reviewed,
-      service,
+  async function send() {
+    const [hit] = await rows<{ value: string }>(
+      sql`select value from cache where key=${key} and created>${Date.now() - (op === "call" || op === "execute" ? 3600000 : 86400000)}`,
     );
-  } else {
-    tick();
-    response = await rest(entry, signal).invoke(op, payload);
+    if (hit) {
+      await reserve(entry, true);
+      await log("Cached " + op, "No network request");
+      return JSON.parse(hit.value) as unknown;
+    }
+    const start = Date.now();
+    await log("Produck · " + op, transport + " · " + service);
+    signal?.throwIfAborted();
+    let response: unknown;
+    if (reviewed) {
+      let client = sessions.get(run);
+      if (!client) {
+        client = new Hosted(run, signal, tick);
+        sessions.set(run, client);
+        const capabilities = await client.open();
+        await log("MCP schema matches", capabilities.join(", ") || "None");
+      }
+      response = await client.invoke(
+        tool === "execute" ? "execute" : "search/code",
+        reviewed,
+        service,
+      );
+    } else {
+      tick();
+      response = await rest(entry, signal).invoke(op, payload);
+    }
+    const serialized = json(response);
+    check(serialized.length < 4000000, "Oversize provider response");
+    const secrets = Object.entries(process.env)
+      .filter(
+        ([name, v]) =>
+          /KEY|TOKEN|SECRET|PASSWORD/i.test(name) && v && v.length > 6,
+      )
+      .map(([, value]) => value!);
+    const safe = json(response, (k, v) => {
+      if (
+        /^(?:key|.*api[_-]?key|authorization|auth|.*token|.*secret|.*password|.*cookie|connect[_-]?url|.*credential.*|headers)$/i.test(
+          k,
+        ) ||
+        secrets.some((secret) => k.includes(secret))
+      )
+        return undefined;
+      return typeof v === "string"
+        ? secrets.reduce((s, secret) => s.replaceAll(secret, "[hidden]"), v)
+        : v;
+    });
+    await write(
+      sql`insert or replace into cache values(${key},${safe},${Date.now()})`,
+    );
+    await log(
+      "Produck · " + op + " response",
+      `${Date.now() - start} ms · ${serialized.length} characters`,
+    );
+    return JSON.parse(safe) as unknown;
   }
-  const serialized = json(response);
-  check(serialized.length < 4000000, "Oversize provider response");
-  const clean = json(response, (k, v) =>
-    /^(?:key|api[_-]?key|authorization|auth|.*token|.*secret|password|.*cookie|connectUrl|.*credential.*|headers)$/i.test(
-      k,
-    )
-      ? undefined
-      : v,
-  );
-  const safe = Object.entries(process.env)
-    .filter(([name, v]) => /KEY|TOKEN|SECRET/.test(name) && v && v.length > 6)
-    .reduce((s, [, v]) => s.replaceAll(v!, "[hidden]"), clean);
-  await write(
-    sql`insert or replace into cache values(${key},${safe},${Date.now()})`,
-  );
-  await log(
-    "Produck · " + op + " response",
-    `${Date.now() - start} ms · ${serialized.length} characters`,
-  );
-  return JSON.parse(safe) as unknown;
+  const next = send();
+  inflight.set(key, next);
+  try {
+    return await next;
+  } finally {
+    if (inflight.get(key) === next) inflight.delete(key);
+  }
 }
 function strings(data: unknown): string[] {
   return typeof data === "string"
@@ -221,9 +295,11 @@ export async function discover(
   log: Log,
   exclude = "",
   signal?: AbortSignal,
+  paths = new Map<string, DiscoveryHop[]>(),
+  parent?: DiscoveryHop,
 ): Promise<string[]> {
   const cfg = config();
-  check(cfg && enabled(), "Reviewed Produck bindings required");
+  check(cfg && configured(), "Reviewed Produck bindings required");
   const task = url ? "links" : "search";
   const eligible = cfg.routes.filter(
     (r) => r.task === task && r.service !== exclude,
@@ -352,14 +428,32 @@ export async function discover(
             .filter(official),
         ),
       ];
-      const pdfs = links.filter((s) => /\.pdf$/i.test(s)).slice(0, 6);
+      const pdfs = links.filter(pdfLink).slice(0, 6);
       const page = links.find(
-        (s) => !s.toLowerCase().endsWith(".pdf") && new URL(s).pathname !== "/",
+        (s) => !pdfLink(s) && new URL(s).pathname !== "/",
       );
       if (pdfs.length || (!url && page)) {
-        await write(
-          sql`update provider_executions set sources=${pdfs.length + Number(!url && !!page)} where id=(select max(id) from provider_executions where run=${run} and operation in ('call','tools/call') and service=${route.service})`,
+        // Discovery is serial within a run. Only associate links with the
+        // execution that returned them, never with a schema or control call.
+        const [result] = await rows<{ id: number }>(
+          sql`select id from provider_executions where run=${run} and service=${route.service}
+            and (operation='call' or (operation='tools/call' and request='execute'))
+            and status in ('success','cached') order by id desc limit 1`,
         );
+        check(result, "Missing execution record");
+        await write(
+          sql`update provider_executions set sources=${pdfs.length + Number(!url && !!page)} where id=${result.id}`,
+        );
+        const hop = (link: string): DiscoveryHop => ({
+          execution: result.id,
+          route: route.id,
+          task,
+          url: link,
+        });
+        for (const pdf of pdfs) {
+          if (!paths.has(pdf))
+            paths.set(pdf, parent ? [parent, hop(pdf)] : [hop(pdf)]);
+        }
         await log("Official PDF candidates", String(pdfs.length));
         if (
           !url &&
@@ -381,6 +475,8 @@ export async function discover(
               log,
               route.service,
               signal,
+              paths,
+              hop(page),
             );
             return [...new Set([...pdfs, ...attachments])].slice(0, 8);
           } catch {

@@ -9,7 +9,7 @@ const { create, workspace, project, decide } = await import("../src/store");
 const { advance, cancel } = await import("../src/workflow");
 const { start, investigate } = await import("../src/agent");
 const { modelFacts, chunks } = await import("../src/runtime");
-const { ready, rows, sql } = await import("../src/db");
+const { database, rows, sql } = await import("../src/db");
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
@@ -207,7 +207,7 @@ it("mock Gemini preserves later pages, verifies quotes, rejects wrong contexts a
   });
 });
 it("applies migrations twice to populated storage without foreign key damage", async () => {
-  await ready;
+  await database();
   const { createClient } = await import("@libsql/client");
   const client = createClient({
     url: "file:data/migration-" + crypto.randomUUID() + ".db",

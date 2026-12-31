@@ -101,6 +101,7 @@ export class ProduckClient {
         `[produck] ${method} ${logPath} status=${response.status} duration_ms=${Date.now() - startedAt}`,
       );
       if (!response.ok) {
+        await response.body?.cancel().catch(() => {});
         // Do not include response bodies, request bodies, credentials, or query data in logs/errors.
         throw new Error(
           `Produck request failed: ${method} ${logPath} returned HTTP ${response.status}`,

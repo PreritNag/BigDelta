@@ -14,4 +14,10 @@
 
 ## Inspection evidence
 
+The follow-up review ran a full `npm.cmd audit` with zero reported advisories. CI now fails on high or critical findings. A filename review of local Git history and a pattern check of tracked text found no committed private environment file or matching key. These limited checks cannot establish that all files and past commits are free of secrets.
+
+The application rejects invalid authentication flags and configured passwords shorter than 16 characters after trimming. The production workspace and report use a fresh script nonce on each request, disallow framing and disable storage. Mutations with an Origin must match the scheme and host. A trusted proxy must overwrite forwarding headers. The event stream uses no-store. Private PDF reads compare the stored bytes with the recorded digest before returning them. This detects file corruption but still requires trusted database storage.
+
+Provider cache access now requires matching approval and separates services, transports and reviewed programs. The new cache keys do not reuse older entries. A previously cached operation can therefore require a new reservation if explicitly run live. Cached results and provider response text are filtered before storage. Existing cache data remains private and is not retroactively scrubbed.
+
 The initial npm audit reported seven entries including PDF.js, Vitest, Vite, esbuild and transitive PostCSS. Updated dependencies and pinned Next's nested PostCSS. A follow-up `npm.cmd audit --omit=dev` returned zero known vulnerabilities. This result is time-specific. Re-run before publishing. Tests exercise malicious origins, unauthenticated file requests, malformed inputs, quote validation, duplicate decisions, formula injection, migrations and reservation contention. This is a local review without independent security certification.

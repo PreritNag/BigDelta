@@ -10,6 +10,13 @@ dist/
 .env
 .env.*
 !.env.example
+.aws/
+.codex/
+.agents/
+*.key
+*.pem
+*.p12
+*.pfx
 
 # Database and runtime files
 data/
@@ -17,6 +24,8 @@ data/
 *.db-shm
 *.db-wal
 *.sqlite
+*.sqlite-*
+*.sqlite3*
 
 # Testing
 coverage/

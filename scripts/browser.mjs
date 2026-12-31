@@ -16,6 +16,7 @@ const server = spawn(
     env: {
       ...process.env,
       NODE_ENV: "production",
+      REQUIRE_AUTH: "false",
       WORKSPACE_PASSWORD: "",
       PRODUCK_LIVE_MODE: "false",
       LLM_LIVE: "false",
@@ -46,6 +47,13 @@ page.setDefaultTimeout(9000);
 const origin = "http://127.0.0.1:" + port;
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.name));
+page.on("console", (message) => {
+  if (
+    message.type() === "error" &&
+    /Content Security Policy/i.test(message.text())
+  )
+    errors.push(message.text());
+});
 page.on("response", (r) => {
   if (r.status() >= 400)
     console.log("HTTP", r.status(), new URL(r.url()).pathname);
@@ -73,7 +81,30 @@ try {
     ).status(),
     403,
   );
-  await page.goto(origin);
+  for (const headers of [
+    { origin: "invalid" },
+    { origin: origin.replace("http:", "https:") },
+    { origin, "sec-fetch-site": "same-site" },
+  ]) {
+    assert.equal(
+      (
+        await page.request.post(origin + "/api/projects", {
+          headers: { ...headers, "x-biddelta": "1" },
+          data: { title: "Refused" },
+        })
+      ).status(),
+      403,
+    );
+  }
+  const home = await page.goto(origin);
+  const policy = home.headers()["content-security-policy"];
+  assert.match(policy, /script-src [^;]*'nonce-/);
+  assert.match(policy, /frame-ancestors 'none'/);
+  assert.notEqual(
+    (await page.request.get(origin)).headers()["content-security-policy"],
+    policy,
+  );
+  assert.match(home.headers()["cache-control"], /no-store/);
   await click("New tender");
   await fill("Project name", "Unseen procurement");
   await fill("Tender ID", "NEW-2026");
@@ -95,6 +126,23 @@ try {
     .filter({ hasText: /No matching documents/ })
     .waitFor();
   console.log("Unseen tender returned partial without borrowing demo evidence");
+  await click("New tender");
+  await fill("Project name", "ICAR table review");
+  await fill("Tender ID", "2026_DARE_937190_1");
+  await page.locator('input[type="file"]').setInputFiles("fixtures/circot.pdf");
+  await click("Create project");
+  await page.getByRole("heading", { name: "ICAR table review" }).waitFor();
+  await click("Run investigation");
+  await page.getByText("Investigation partial").waitFor();
+  await click("View bid review");
+  await click("Earnest money deposit");
+  await page
+    .getByRole("dialog")
+    .getByText(/40,300/)
+    .first()
+    .waitFor();
+  await click("Close");
+  console.log("ICAR upload and cited EMD passed");
   const res = await page.request.post(origin + "/api/projects", {
     headers: { "x-biddelta": "1" },
     data: { demo: true, title: "Historical fixture" },
@@ -109,6 +157,7 @@ try {
   const stream = page.waitForResponse((r) => r.url().endsWith("/events"));
   await click("Run investigation");
   const events = await stream;
+  assert.match(events.headers()["cache-control"], /no-store/);
   const replay = await page.request.get(events.url(), {
     headers: { "last-event-id": "1" },
   });
@@ -176,7 +225,9 @@ try {
     .getByText("Print report", { exact: true })
     .getAttribute("href");
   const report = await b.newPage();
-  await report.goto(origin + url);
+  const response = await report.goto(origin + url);
+  assert.match(response.headers()["cache-control"], /no-store/);
+  assert.match(response.headers()["content-security-policy"], /'nonce-/);
   await report.getByRole("heading", { name: "Executive summary" }).waitFor();
   assert.match(
     await report.locator(".report").innerText(),

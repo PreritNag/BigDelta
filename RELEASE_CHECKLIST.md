@@ -24,9 +24,9 @@ The classifications below use **tested** for implemented and independently exerc
 | 26–27 · security and reliability | Partial | SECURITY_REVIEW.md, audit, negative tests and bounded network reads. No hostile-load, exhaustive DNS or full crash testing |
 | 28 · selected-run report, CSV and JSON | Tested locally | Browser CSV and printed report plus workspace JSON health check. Reports distinguish current work from historical evidence |
 | 29–31, 33 · cases and measurements | Tested on small set | EVALUATION.md. Synthetic gaps, ID mismatch, conflicts, scans, real documents, no broad accuracy or savings claim |
-| 30 · hosted CI | Unverified | .github/workflows/ci.yml present. Equivalent local checks passed, external execution awaits authorization |
+| 30 · hosted CI | Tested on published revision | [GitHub Actions](https://github.com/Sinhaady/BigDelta/actions/runs/52997328214) passed on the public commit `4b095ae`. The follow-up changes have local checks only. |
 | 32 · deployment | Partial | Node startup, protected health and restart passed. Docker Compose configuration passed, Linux daemon unavailable. No cloud service |
-| 34–35 · documentation and demo | Partial | Separate offline and live scripts, submission draft and operating guides. Live footage and publication outstanding |
+| 34–35 · documentation and demo | Partial | Separate offline and live scripts, submission draft and operating guides. Repository public. Live footage and submission outstanding |
 | 37, 39–40 · final release | Blocked | No live service pair, complete live tender investigation, uploaded video or public submission |
 | P2 · OCR, monitoring, notifications and additional analytics | Deferred | Scanned originals require a text copy. Print-to-PDF replaces native PDF generation |
 

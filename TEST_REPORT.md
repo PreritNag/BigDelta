@@ -6,16 +6,22 @@ All tests ran locally on Windows with Node 22.20. The test suite uses fresh SQLi
 |---|---|
 | `npm.cmd run check` | Passed strict TypeScript |
 | `npm.cmd run lint` | Passed ESLint |
-| `npm.cmd test` | 26 passed across five files. One formatted release run took 3.75 seconds |
+| `npm.cmd test` | 30 passed across seven files |
 | `npx.cmd --no-install tsx scripts/produck-smoke.ts discover` | Read 55 public records locally and displayed three candidates. No network |
 | `npm.cmd run build` | Production Next 15.5.31 build passed, including /report |
 | `npm.cmd run e2e` | Headless installed Chrome against a fresh production server passed |
 | `node scripts/persistence.mjs` | Authenticated production restart passed. Anonymous health and document reads returned 401 |
-| `npm.cmd audit --omit=dev` | Zero reported after fixes |
+| `npm.cmd audit` | Zero reported after fixes |
 | `docker compose config --quiet` | Passed with a temporary password. Engine unavailable, no container runtime result |
 | Local seeded production preview | Health ok, live false, 3 PDFs, 6 findings, 19 evidence entries, 2 proposals and zero provider execution records |
 
 Browser coverage includes CSRF rejection, an unseen project with no evidence, offline catalog, SSE replay after a cursor, the recovered reference, graph filtering, evidence inspection, rationale and notes, individual approval, reload, reopened work, CSV contents, the selected print report and navigation at 390 pixels. The desktop and mobile screenshots and first two pages of the four-page PDF rehearsal were visually inspected. Test artifacts remain in ignored data/. No live provider success is implied.
+
+## Follow-up verification
+
+The production build left a fresh DATABASE_PATH untouched. Database initialization now happens on first use. The Chrome test also covers per-request script nonces, no-store headers, rejected origins and an ICAR upload with the cited EMD. The restart test confirms that a modified PDF in a disposable workspace fails its digest check.
+
+The offline MCP investigation test keeps the real authorization, ledger, parsing and storage code. It simulates the router and PDF download, checks two distinct contributions to a cited document, then verifies cache replay and the effect of withdrawing a grant. No provider credentials or network access are needed.
 
 ## Reproduce from the repository root
 
@@ -32,7 +38,7 @@ npm.cmd run e2e
 node scripts/persistence.mjs
 ```
 
-Use installed Chrome, or set `$env:CHROME_CHANNEL='chromium'` after `npx.cmd playwright install chromium`. The GitHub workflow installs dependencies and Chromium on Linux and runs the offline checks without project secrets. Hosted CI was not run. A clean CI install and a Docker image remain unverified. The scripts run against isolated databases but share the local PDF folder when their DB paths have the same parent.
+Use installed Chrome, or set `$env:CHROME_CHANNEL='chromium'` after `npx.cmd playwright install chromium`. The GitHub workflow installs dependencies and Chromium on Linux and runs the offline checks without project secrets. [GitHub Actions](https://github.com/Sinhaady/BigDelta/actions/runs/52997328214) passed on the public commit `4b095ae`. The follow-up changes have been checked locally. The Docker image remains unverified. The scripts run against isolated databases but share the local PDF folder when their DB paths have the same parent.
 
 ## Limits
 

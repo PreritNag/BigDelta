@@ -1,13 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 export function middleware(req: NextRequest) {
   const password = process.env.WORKSPACE_PASSWORD;
+  const requireAuth = (process.env.REQUIRE_AUTH ?? "false")
+    .trim()
+    .toLowerCase();
   if (
-    process.env.REQUIRE_AUTH === "true" &&
-    (!password || password.length < 16)
+    !["true", "false"].includes(requireAuth) ||
+    (requireAuth === "true" && !password) ||
+    (password && password.trim().length < 16)
   )
-    return new Response("Configure a strong workspace password", {
-      status: 503,
-    });
+    return new Response(
+      "Check REQUIRE_AUTH and configure a strong workspace password",
+      {
+        status: 503,
+      },
+    );
   if (
     password &&
     req.headers.get("authorization") !==
@@ -20,7 +27,10 @@ export function middleware(req: NextRequest) {
   )
     return new Response("Private workspace", {
       status: 401,
-      headers: { "WWW-Authenticate": 'Basic realm="BidDelta"' },
+      headers: {
+        "WWW-Authenticate": 'Basic realm="BidDelta", charset="UTF-8"',
+        "Cache-Control": "no-store",
+      },
     });
   if (
     !password &&
@@ -39,15 +49,35 @@ export function middleware(req: NextRequest) {
     )
   )
     return new Response("Private loopback access only", { status: 403 });
-  const res = NextResponse.next();
+  const page = ["/", "/report"].includes(req.nextUrl.pathname);
+  const headers = new Headers(req.headers);
+  let policy = "";
+  if (page && process.env.NODE_ENV === "production") {
+    const nonce = btoa(crypto.randomUUID());
+    policy = [
+      "default-src 'self'",
+      "script-src 'self' 'nonce-" + nonce + "' 'strict-dynamic'",
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob:",
+      "object-src 'none'",
+      "base-uri 'none'",
+      "form-action 'self'",
+      "frame-ancestors 'none'",
+    ].join("; ");
+    // Next reads the request policy to nonce the framework's inline scripts.
+    headers.set("Content-Security-Policy", policy);
+  }
+  const res = policy
+    ? NextResponse.next({ request: { headers } })
+    : NextResponse.next();
+  if (policy) res.headers.set("Content-Security-Policy", policy);
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=()",
   );
-  if (req.nextUrl.pathname === "/report")
-    res.headers.set("Cache-Control", "private, no-store");
-  res.headers.set("X-Frame-Options", "SAMEORIGIN");
+  if (page) res.headers.set("Cache-Control", "private, no-store");
+  res.headers.set("X-Frame-Options", page ? "DENY" : "SAMEORIGIN");
   res.headers.set("Referrer-Policy", "no-referrer");
   return res;
 }

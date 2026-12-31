@@ -27,6 +27,8 @@ For a second offline case, create a project with ID `2026_DARE_937190_1` and att
 
 ## Verification and operating guides
 
+See [judging evidence and outstanding requirements](HACKATHON_SUBMISSION.md#judging-evidence). To exercise two simulated MCP services with a real PDF and no paid requests, run `npm.cmd test -- tests/mcp-investigation.test.ts`. The test checks the source trail, cached replay and revoked approval.
+
 - [Traceability](REQUIREMENTS_TRACEABILITY.md), [plan](IMPLEMENTATION_PLAN.md), [progress](PROGRESS.md) and [release gates](RELEASE_CHECKLIST.md)
 - [Architecture](ARCHITECTURE.md), [API](API_CONTRACTS.md), [Produck](PRODUCK_INTEGRATION.md) and [private settings template](.env.example)
 - [Security](SECURITY_REVIEW.md), [deployment](DEPLOYMENT.md), [test commands](TEST_REPORT.md) and [evaluation](EVALUATION.md)

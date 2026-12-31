@@ -97,6 +97,13 @@ async function api<T>(
     },
     body: body instanceof File ? body : body ? JSON.stringify(body) : undefined,
   });
+  if (r.status === 401) throw Error("Sign in again to access the workspace.");
+  if (r.status === 503)
+    throw Error(
+      "Workspace unavailable. Check the server and authentication settings.",
+    );
+  if (!r.headers.get("content-type")?.includes("application/json"))
+    throw Error("Unexpected server response. Refresh and try again.");
   const data = await r.json();
   if (!r.ok) throw Error(data.error || "Action failed");
   return data;
@@ -144,7 +151,25 @@ export default function Page() {
     pid = w?.id,
     path = "projects/" + pid;
   useEffect(() => {
-    if (!rid) return;
+    if (!rid || !active || !pid) return;
+    let disposed = false;
+    let loading = false;
+    async function refresh() {
+      if (disposed || loading) return;
+      loading = true;
+      try {
+        const next = await api<Workspace>("projects/" + pid);
+        if (!disposed) {
+          set((current) => (current?.selected?.id === rid ? next : current));
+          if (next.selected?.status !== "running")
+            list(await api<Entry[]>("projects"));
+        }
+      } catch (e) {
+        if (!disposed) fail(e instanceof Error ? e.message : "Refresh failed");
+      } finally {
+        loading = false;
+      }
+    }
     const s = new EventSource("/api/runs/" + rid + "/events");
     s.onmessage = (e) => {
       const step: Step = JSON.parse(e.data);
@@ -156,10 +181,20 @@ export default function Page() {
     };
     s.addEventListener("finished", () => {
       s.close();
-      if (active) load(pid).catch((e) => fail(e.message));
+      void refresh();
     });
-    return () => s.close();
-  }, [active, rid, pid, load]);
+    // The server can finish while the connection is down. Read the saved run
+    // periodically so a missed final event never strands the operator.
+    const timer = setInterval(() => {
+      if (s.readyState === EventSource.OPEN) return;
+      void refresh();
+    }, 5000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+      s.close();
+    };
+  }, [active, rid, pid]);
   async function act(fn: () => Promise<void>) {
     if (busy) return;
     lock(true);
