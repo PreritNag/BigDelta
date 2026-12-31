@@ -1,0 +1,43 @@
+{
+  "name":"biddelta",
+  "private":true,
+  "type":"module",
+  "scripts":{
+    "dev":"next dev -H 127.0.0.1",
+    "build":"next build",
+    "start":"next start -H 127.0.0.1",
+    "seed":"tsx scripts/seed.ts",
+    "test":"vitest run",
+    "e2e":"node scripts/browser.mjs",
+    "check":"tsc --noEmit",
+    "lint":"eslint src scripts tests"
+  },
+  "dependencies": {
+    "@eslint/eslintrc": "^3.3.7",
+    "@fontsource-variable/inter": "^6.0.2",
+    "@libsql/client": "^0.18.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "@tailwindcss/postcss": "^4.1.18",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@xyflow/react": "^13.1.0",
+    "drizzle-orm": "^0.45.4",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.31",
+    "lucide-react": "^1.98.0",
+    "next": "^15.5.31",
+    "pdfjs-dist": "^5.7.284",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "radix-ui": "^1.10.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.1.18",
+    "tsx": "^4.23.18",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.1",
+    "vitest": "^4.0.18",
+    "zod": "^4.6.7"
+  }
+}
