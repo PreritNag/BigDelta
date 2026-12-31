@@ -1,0 +1,31 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+.next/
+out/
+dist/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Database and runtime files
+data/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+
+# Testing
+coverage/
+playwright-report/
+test-results/
+
+# Logs
+*.log
+
+# Operating system
+.DS_Store
+Thumbs.db
