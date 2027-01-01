@@ -1,25 +1,73 @@
 # BidDelta 3.0
 
-BidDelta helps procurement, finance and engineering teams find bid commitments that a tender amendment has made obsolete. It compares the company's draft with the cited clauses, proposes a correction and reopens the responsible team's task only after review.
+**Catch tender amendments before they become costly bid mistakes.**
 
-**[Open the read-only demo](https://biddelta-tender-review.goldenpineapple1024.chatgpt.site)** · [Watch or download the 83-second walkthrough](docs/BidDelta-offline.webm) · [Verification ledger](LIVE_VERIFICATION.md)
+BidDelta is a procurement intelligence workspace built for **Produck Quackathon 2026–27**. It helps procurement, finance and engineering teams discover tender documents, compare amendments with bid commitments and review evidence-backed corrections.
 
-The public demo uses three selected government PDFs from a closed tender and a fictional company. The writable workspace runs on a persistent Node server. Hosted Produck execution and model inference remain unverified.
+[Public GitHub repository](https://github.com/Sinhaady/BigDelta) · [Live read-only demo](https://biddelta-tender-review.goldenpineapple1024.chatgpt.site) · [83-second demo video](docs/BidDelta-offline.webm)
 
-![Bid review showing two outdated entries and a missing hardcopy deadline](docs/screenshots/review-1440.png)
+![BidDelta review dashboard](docs/screenshots/review-1440.png)
 
-## Try the case
+## Hackathon submission
 
-1. In the public demo, expand **Technical scope**. In the local workspace, choose **Load historical demo**, then **View bid review**. The original and second amendment reference a missing first amendment, recovered from the historical packet.
-2. Compare the 20 planned use cases with the 12 required on page 14. Page 15 also changes the payment trigger from five cases to three. The revised deadline already matches the draft.
-3. Locally, record a rationale, approve scope and reload **Checklist**. Engineering still has work to finish. Finance can review the second correction independently.
-4. Inspect **Activity**, **Integrations** and the impact graph. Export checklist CSV, investigation JSON or a printable report. Use the run selector to compare previous findings against current work.
+| Item | Details |
+| --- | --- |
+| Project | BidDelta 3.0 |
+| GitHub repository | [Sinhaady/BigDelta](https://github.com/Sinhaady/BigDelta) |
+| Repository visibility | Public |
+| Live demo | [Explore the historical tender review](https://biddelta-tender-review.goldenpineapple1024.chatgpt.site) |
+| Demo video | [Watch or download the 83-second walkthrough](docs/BidDelta-offline.webm) |
+| Live Produck implementation | [PR #3](https://github.com/Sinhaady/BigDelta/pull/3) |
 
-[Mobile review](docs/screenshots/review-390.png) · [Evidence drawer](docs/screenshots/evidence-1440.png)
+### What we built
+
+Tender requirements change through corrigenda and supporting documents. A bid may use the correct deadline while still committing to outdated technical requirements or payment milestones.
+
+BidDelta discovers relevant tender sources, retrieves documents, extracts requirements and compares the effective terms with the bidder's draft. Each finding includes its supporting source, page and excerpt. Reviewers can approve individual corrections, assign responsibility and track reopened work. The workspace preserves investigation history and exports printable reports, CSV and JSON.
+
+### How we used Produck
+
+BidDelta integrates with Produck through its hosted MCP endpoint using dynamic service discovery, route-schema inspection and reviewed Code Mode execution.
+
+In a genuine investigation of the ICAR-CIRCOT tender for civil works in Nagpur, two complementary services executed through Produck in the same application workflow:
+
+1. **Exa** discovered the official tender notice.
+2. **Firecrawl** extracted the tender PDF link from that notice.
+3. BidDelta retrieved the PDF, verified its document hash, extracted requirements and preserved the provenance of each provider contribution.
+
+The investigation identified **nine requirements and 11 source citations**. Four requirements were verified and five require human review. Separate Produck REST discovery, schema retrieval and Exa execution also succeeded.
+
+[Live execution screenshot](https://github.com/Sinhaady/BigDelta/blob/42e657f68d984153746c0a982b8abf21a833ed58/docs/screenshots/live-integrations.png) · [Sanitized execution evidence](https://github.com/Sinhaady/BigDelta/blob/42e657f68d984153746c0a982b8abf21a833ed58/docs/live-icar-evidence.json) · [Official tender PDF](https://circot.icar.gov.in/sites/default/files/E_TENDER_No_52026_27.pdf)
+
+### Team and contact
+
+| Detail | Information |
+| --- | --- |
+| Team name | *Add team name* |
+| Team leader | *Add leader name* |
+| Contact email | *Add public contact email* |
+| Teammates | *Add teammate names* |
+| Discord handle | *Add Discord handle* |
+
+## Product features
+
+- Tender and corrigendum discovery through Produck MCP.
+- PDF extraction, document comparison and evidence-linked findings.
+- Company checklist, reviewer approvals and responsibility tracking.
+- Streaming investigation timeline and provider execution provenance.
+- Durable investigation history and report exports.
+
+[Mobile review](docs/screenshots/review-390.png) · [Evidence viewer](docs/screenshots/evidence-1440.png)
+
+## Technology stack
+
+Next.js, React, TypeScript, SQLite, Drizzle ORM, PDF.js, React Flow, Radix UI, Produck MCP and REST, and optional Gemini/Groq structured extraction.
+
+[Architecture diagrams](ARCHITECTURE.md) · [API contracts](API_CONTRACTS.md) · [Produck integration](PRODUCK_INTEGRATION.md)
 
 ## Run locally
 
-Use Node 22.20 and npm. No API keys are needed for local review. On Windows use npm.cmd if PowerShell blocks npm scripts.
+Use Node.js 22.20 and npm.
 
 ```sh
 npm ci
@@ -27,44 +75,20 @@ npm run build
 npm start
 ```
 
-Open http://127.0.0.1:3000. Use `npm run dev` for development, `npm run seed` to create the historical case, or `npm run judge` to generate a separate read-only HTML review in output/judge. Keep the local database and its sibling files directory together.
+Open http://127.0.0.1:3000 and choose **Load historical demo**. Local review needs no external API credentials.
 
-For a second case choose **New tender**, enter ID `2026_DARE_937190_1`, upload [the ICAR PDF](fixtures/circot.pdf) and select **Run investigation**. Expect a partial report. Review the turnover and similar-work alternatives on PDF page 26. [Source comparison](LIVE_VERIFICATION.md#source-review).
+Copy [.env.example](.env.example) into your private environment when configuring live access. Use a persistent database and PDF directory. The [deployment guide](DEPLOYMENT.md) covers authentication and persistent container hosting.
 
-## What runs where
+For the latest reviewed live integration, see [PR #3](https://github.com/Sinhaady/BigDelta/pull/3).
 
-| Mode | Data and permissions |
-|---|---|
-| Public demonstration | Static HTML with six historical requirements, citations and timeline. No mutation endpoints or API keys. |
-| Local investigation | Uploaded text PDFs or a historical fixture. No outbound provider requests. URLs alone cannot establish a finding. |
-| Protected live investigation | Server-owned credentials, exact approved requests and confirmed price limits. The operator chooses the live option. No unattended replay. |
-| Production workspace | Single authenticated container, private persistent volume and HTTPS reverse proxy. [Deployment guide](DEPLOYMENT.md). |
+## Verification and limitations
 
-The [environment template](.env.example) documents required formats. Copy settings into a private environment only when needed. Keep both live flags false for offline work. Enable authentication and supply a unique workspace password for any network deployment. Standalone scripts use process variables.
+- 41 automated tests passed, along with lint, TypeScript, production build and Chromium end-to-end checks.
+- Docker and authenticated SQLite restart preserved investigation evidence.
+- Hosted Produck MCP and REST execution were verified through the live ICAR investigation.
+- The public website and recorded demo present the historical workflow in read-only mode. Live model inference and public writable hosting remain pending.
+- Actual provider billing was unavailable. Model inference through Gemini timed out during the two verification attempts.
 
-### Produck
+[Passing CI](https://github.com/Sinhaady/BigDelta/actions/runs/53134673580) · [Live verification report](https://github.com/Sinhaady/BigDelta/blob/42e657f68d984153746c0a982b8abf21a833ed58/LIVE_VERIFICATION.md) · [Security review](SECURITY_REVIEW.md) · [Release checklist](RELEASE_CHECKLIST.md)
 
-The primary **MCP** adapter negotiates a session, checks the tool schemas, and permits only reviewed Code Mode programs. Search ranks reviewed routes. A separate attachment capability can follow an official index to a PDF. The investigator records the execution trail and checks the downloaded document before citing a clause. **REST** is a separately selected transport. Local tests simulate both paths. No account route, two-service live run or remote billing result is claimed.
-
-Use the [integration guide](PRODUCK_INTEGRATION.md) before configuring grants. Preserve 250 credits and establish a maximum charge before any potentially billable operation. Optional Gemini and Groq extraction requires separately approved document hashes. Model suggestions remain subject to human review.
-
-### Architecture
-
-Next.js App Router and React serve the workspace, Radix dialogs and React Flow graph. Node routes validate input with Zod. The investigator processes PDF.js pages, persists findings through Drizzle and SQLite, and streams durable timeline entries over SSE. [System and protocol diagrams](ARCHITECTURE.md) · [HTTP contracts](API_CONTRACTS.md)
-
-## Verify
-
-```sh
-npm run check
-npm run lint
-npm test
-npm audit
-npm run build
-npm run e2e
-node scripts/persistence.mjs
-node scripts/container.mjs
-```
-
-The browser check needs Chrome and the final command needs Docker Compose. [Test instructions](TEST_REPORT.md) · [Security review](SECURITY_REVIEW.md) · [Release checklist](RELEASE_CHECKLIST.md) · [Submission draft](HACKATHON_SUBMISSION.md)
-
-Scans need a readable text copy. Complex tables, conflicting dates, missing amendments and eligibility decisions need human review. Readiness measures completed assessed requirements only. BidDelta never signs, pays or submits a bid.
+BidDelta supports human procurement review. Reviewers remain responsible for eligibility, compliance and final submission decisions.
