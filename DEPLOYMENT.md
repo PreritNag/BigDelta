@@ -18,13 +18,37 @@ Open http://127.0.0.1:3000, authenticate and check /api/health. Load the histori
 
 ## Hosted strategy
 
-Use a private VM with the same single service, persistent workspace:/app/data, encrypted disk, restricted operator access and managed TLS. Keep the upstream bound to loopback. Reject non-HTTPS requests, strip untrusted forwarding headers, set the upstream Host to the public host, forward the HTTPS scheme and disable buffering, compression and caching for /api/runs/*/events. Allow at least 220 seconds for long responses. Restrict uploads to 25 MiB and limit request and connection rates. Check authenticated health from inside the network. Set a CPU and memory limit after measuring the actual workload. The writable service has only been verified locally.
+Use a private VM with the same single service, persistent workspace:/app/data, encrypted disk, restricted operator access and managed TLS. Keep the upstream bound to loopback. Reject non-HTTPS requests, strip untrusted forwarding headers, set the upstream Host to the public host, forward the HTTPS scheme and disable buffering, compression and caching for /api/runs/*/events. Allow at least 220 seconds for long responses. Restrict uploads to 25 MiB and limit request and connection rates. Check authenticated health from inside the network. Set a CPU and memory limit after measuring the actual workload. Vercel's durable remote storage path is described below.
 
 ## Read-only judge deployment
 
 [Public historical review](https://biddelta-tender-review.goldenpineapple1024.chatgpt.site) serves the generated index alone. Run `npm run judge` to rebuild output/judge/index.html from a new isolated database. The generator disables both live flags. Upload only the generated HTML. No private workspace, server endpoints or provider credentials are needed. Sites hosts this version after the logged-out Vercel request returned 403.
 
-For Vercel, use [the authenticated CLI](https://vercel.com/docs/cli/deploy) in output/judge and choose a static project. Verify the resulting HTTPS URL before sharing. Keep the repository root off ephemeral hosting. [Vercel's persistence guidance](https://vercel.com/kb/guide/deploy-go-using-docker-vercel) explains the SQLite limitation.
+## Full Vercel workspace
+
+[Production workspace](https://big-delta-gold.vercel.app) uses Basic authentication with username `owner` and the private workspace password. The separate read-only demonstration is public.
+
+The Vercel project runs Node 22 with Fluid compute. Turso Starter stores projects, facts, reports, decisions and reservations. Private Vercel Blob stores the evidence PDFs under content-hash paths. PDF reads go through the authenticated application and verify their recorded SHA-256. Local development and Docker continue to use local SQLite and disk.
+
+| Production setting | Purpose |
+| --- | --- |
+| TURSO_DATABASE_URL / TURSO_AUTH_TOKEN | Database credentials injected by Turso |
+| BLOB_READ_WRITE_TOKEN | Private evidence store credential |
+| REQUIRE_AUTH / WORKSPACE_PASSWORD | Mandatory authentication with a strong password |
+| NEXT_PUBLIC_BIDDELTA_HOSTED | true, displays the hosted upload limit |
+| PRODUCK_LIVE_SCOPE | JSON with the exact approved tender and department |
+| LLM_LIVE | false until model inference is verified |
+
+Hosted PDF uploads and retrievals support up to 4 MiB to fit Vercel's function payload limit. The local container supports PDFs up to 25 MiB. The PDF worker, its support assets, fixture files and migrations are explicitly included in the deployment trace.
+
+```powershell
+npx vercel link --project big-delta
+npx vercel deploy --prod
+```
+
+Keep the Turso and private Blob integrations connected. The .vercelignore file excludes local workspace storage, credentials and generated output. Configure provider grants only for reviewed operations. Free-tier resource quotas and provider consumption are account-dependent.
+
+The historical demonstration was seeded in Turso. A separate process reopened its six findings and verified all three PDF hashes from private Blob storage. The deployed workspace also passed upload, SSE, saved-report and evidence checks. A fresh authenticated ICAR live investigation executed both Exa and Firecrawl. See [hosted verification](docs/vercel-live-evidence.json).
 
 ## Backup and restoration
 

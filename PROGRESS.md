@@ -1,5 +1,10 @@
 # Progress · 1 January 2027
 
+**Vercel deployment update, 1 January 2027** - Production Node 22 app, remote Turso and private Blob storage verified. A fresh Vercel-run ICAR investigation used two successful MCP providers. [Hosted trace](docs/vercel-live-evidence.json).
+
+**Live update, 1 January 2027** ? Hosted MCP and REST passed, including a fresh Exa and Firecrawl pair through the application. See [live verification](LIVE_VERIFICATION.md#live-produck-run) and [sanitized evidence](docs/live-icar-evidence.json). Prior offline status descriptions below are historical. Billing and model inference still need confirmation.
+
+
 Started at 1b7ccbb and fast-forwarded to af12313 before editing. The [audit](docs/RELEASE_AUDIT.md) records the starting gaps.
 
 - Hardened the existing MCP and REST clients and added a guarded handshake command. Invalid tool results now retain a failed reservation. Live configuration requires authentication.

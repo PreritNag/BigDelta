@@ -1,5 +1,10 @@
 # Verification record · 1 January 2027
 
+**Vercel production** - Successful authenticated health, 401 anonymous challenge, Turso/Blob restart, hosted ICAR upload, SSE, durable report and evidence, Chrome dashboard and report, plus fresh Exa and Firecrawl execution. [Hosted evidence](docs/vercel-live-evidence.json). The initial upload failed due to missing PDF worker assets; explicit tracing corrected it. Local build, 41 tests, lint, type checking, local browser E2E and npm audit all passed.
+
+**Live update, 1 January 2027** ? Hosted MCP and REST passed, including a fresh Exa and Firecrawl pair through the application. See [live verification](LIVE_VERIFICATION.md#live-produck-run) and [sanitized evidence](docs/live-icar-evidence.json). Prior offline status descriptions below are historical. Billing and model inference still need confirmation.
+
+
 Windows, Node 22.20.0, npm 10.9.3, Next 15.5.31 and Docker Desktop Linux. Exact local run identifiers, UTC times, limitations and live boundaries are in [LIVE_VERIFICATION.md](LIVE_VERIFICATION.md).
 
 | Command | Result |

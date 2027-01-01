@@ -1,0 +1,219 @@
+{
+  "project": "afd884b9-d3e4-4f81-b5dc-8c665de53f32",
+  "run": "7a035f60-1bba-44f0-9252-2df642bf1a82",
+  "status": "partial",
+  "missing": [],
+  "discovery": [
+    {
+      "document": "1237531c-4779-4c43-a940-997f89e3441e",
+      "hops": [
+        {
+          "execution": 6,
+          "route": "exa:post:/search",
+          "task": "search",
+          "url": "https://circot.icar.gov.in/hi/node/1268"
+        },
+        {
+          "execution": 9,
+          "route": "firecrawl:post:/scrape",
+          "task": "links",
+          "url": "https://circot.icar.gov.in/sites/default/files/E_TENDER_No_52026_27.pdf"
+        }
+      ]
+    }
+  ],
+  "fields": [
+    {
+      "field": "fees",
+      "status": "Verified",
+      "page": 1
+    },
+    {
+      "field": "emd",
+      "status": "Verified",
+      "page": 1
+    },
+    {
+      "field": "deadline",
+      "status": "Verified",
+      "page": 2
+    },
+    {
+      "field": "opening",
+      "status": "Verified",
+      "page": 2
+    },
+    {
+      "field": "duration",
+      "status": "Needs review",
+      "page": 2
+    },
+    {
+      "field": "instructions",
+      "status": "Needs review",
+      "page": 8
+    },
+    {
+      "field": "technical",
+      "status": "Needs review",
+      "page": 26
+    },
+    {
+      "field": "turnover",
+      "status": "Needs review",
+      "page": 26
+    },
+    {
+      "field": "experience",
+      "status": "Needs review",
+      "page": 26
+    }
+  ],
+  "executions": [
+    {
+      "id": 1,
+      "service": "Produck MCP",
+      "transport": "MCP",
+      "operation": "initialize",
+      "request": "initialize",
+      "status": "success",
+      "sources": null,
+      "ms": 308,
+      "reported": null,
+      "reserved": 10
+    },
+    {
+      "id": 2,
+      "service": "Produck MCP",
+      "transport": "MCP",
+      "operation": "notifications/initialized",
+      "request": "notifications/initialized",
+      "status": "success",
+      "sources": null,
+      "ms": 106,
+      "reported": null,
+      "reserved": 10
+    },
+    {
+      "id": 3,
+      "service": "Produck MCP",
+      "transport": "MCP",
+      "operation": "tools/list",
+      "request": "tools/list",
+      "status": "success",
+      "sources": null,
+      "ms": 107,
+      "reported": null,
+      "reserved": 10
+    },
+    {
+      "id": 4,
+      "service": "exa",
+      "transport": "MCP",
+      "operation": "tools/call",
+      "request": "search",
+      "status": "success",
+      "sources": null,
+      "ms": 1283,
+      "reported": null,
+      "reserved": 10
+    },
+    {
+      "id": 5,
+      "service": "Exa",
+      "transport": "MCP",
+      "operation": "tools/call",
+      "request": "search",
+      "status": "success",
+      "sources": null,
+      "ms": 1733,
+      "reported": null,
+      "reserved": 10
+    },
+    {
+      "id": 6,
+      "service": "Exa",
+      "transport": "MCP",
+      "operation": "tools/call",
+      "request": "execute",
+      "status": "success",
+      "sources": 1,
+      "ms": 2153,
+      "reported": null,
+      "reserved": 10
+    },
+    {
+      "id": 7,
+      "service": "firecrawl",
+      "transport": "MCP",
+      "operation": "tools/call",
+      "request": "search",
+      "status": "success",
+      "sources": null,
+      "ms": 1114,
+      "reported": null,
+      "reserved": 10
+    },
+    {
+      "id": 8,
+      "service": "Firecrawl",
+      "transport": "MCP",
+      "operation": "tools/call",
+      "request": "search",
+      "status": "success",
+      "sources": null,
+      "ms": 1257,
+      "reported": null,
+      "reserved": 10
+    },
+    {
+      "id": 9,
+      "service": "Firecrawl",
+      "transport": "MCP",
+      "operation": "tools/call",
+      "request": "execute",
+      "status": "success",
+      "sources": 1,
+      "ms": 1904,
+      "reported": null,
+      "reserved": 10
+    }
+  ],
+  "events": [
+    {
+      "title": "Matched reviewed providers",
+      "detail": "exa"
+    },
+    {
+      "title": "MCP schema matches",
+      "detail": "2025-11-25 · search, execute"
+    },
+    {
+      "title": "Matched reviewed providers",
+      "detail": "firecrawl"
+    }
+  ],
+  "environment": "Vercel production",
+  "url": "https://big-delta-gold.vercel.app",
+  "started": "2027-01-01T12:52:05.779Z",
+  "finished": "2027-01-01T12:52:21.567Z",
+  "document": {
+    "source": "https://circot.icar.gov.in/sites/default/files/E_TENDER_No_52026_27.pdf",
+    "sha256": "321978146dd40c734c953d2516a8453a6a50dac5df7a12e3da580a3fa8bc61b3"
+  },
+  "identity": [
+    {
+      "field": "identifier",
+      "value": "2026_DARE_937190_1",
+      "page": 1,
+      "status": "Needs review"
+    },
+    {
+      "field": "issuer",
+      "value": "DIRECTOR, ICAR-CIRCOT, MATUNGA, MUMBAI",
+      "page": 2,
+      "status": "Needs review"
+    }
+  ],
+  "citations": 11
+}

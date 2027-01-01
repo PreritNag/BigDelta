@@ -1,5 +1,37 @@
 # Verification ledger · 1 January 2027
 
+## Vercel production verification
+
+The authenticated [production application](https://big-delta-gold.vercel.app) was deployed and verified on 1 January 2027. Node 22 and Fluid compute use Turso Starter for durable records and private Vercel Blob for PDFs.
+
+- Anonymous health returned 401 with the BidDelta Basic authentication challenge. Owner health returned HTTP 200.
+- Remote historical seed completed. A fresh process reopened all six findings and verified the SHA-256 of three Blob PDFs.
+- The first Vercel upload exposed an omitted PDF.js worker. Explicit tracing fixed the issue. The corrected deployment accepted the genuine ICAR PDF, streamed its investigation, saved the report and reloaded the correct evidence. Authenticated Chrome opened the dashboard and report.
+- Hosted live investigation 7a035f60-1bba-44f0-9252-2df642bf1a82 ran from 12:52:05 to 12:52:21 UTC. Nine MCP messages succeeded, including Exa execute (record 6) and Firecrawl execute (record 9). Both contributed to the same verified PDF. The agent saved nine requirements and 11 citations, with five requiring human review. Reopening production in Chrome showed two successful execution responses and the original PDF hash.
+- The operator reconfirmed 500 free credits before this hosted run. The production ledger reserved 90 credits using the operator-approved planning estimate of 10 per operation. Actual debits were not returned.
+
+[Hosted execution evidence](docs/vercel-live-evidence.json) | [Hosted integration screenshot](docs/screenshots/vercel-live-integrations.png).
+The dated offline matrix below records earlier verification. Its deployment and live integration blockers have been resolved by these checks. The Gemini inference attempts timed out after 20 and 60 seconds; model inference remains disabled.
+
+## Live Produck run
+
+On 1 January 2027 the operator authorized free-credit usage up to the 500-credit balance despite unknown per-operation pricing. Hosted MCP negotiated protocol 2025-11-25, returned HTTP 200 for initialization and tools/list, and HTTP 202 for the initialized notification. Both advertised tools accepted a code string of up to 32,000 characters. Exa search, Firecrawl scrape and Tavily search were listed with instant access. Exa and Firecrawl schemas were retrieved and inspected. The actual hosted envelope required extracting its result and validating the provider status and body.
+
+The application's saved investigation **0a0c3654-f3f0-40bf-8637-82af6cb57e09** ran from 11:39:42 to 11:40:01 UTC. Both provider executions were fresh.
+
+| Provider | MCP operation | Local execution ID | Duration | Result |
+|---|---|---|---|---|
+| Exa | exa:post:/search | 19 | 2261 ms | Official tender notice |
+| Firecrawl | firecrawl:post:/scrape | 22 | 11483 ms | Exact ICAR tender PDF link |
+
+The agent downloaded the returned official PDF and persisted nine requirements, four verified and five needing review, plus two identity facts. Status is partial because the eligibility and narrative clauses require human review. Reloading the SQLite summary produced the same two-hop chain. All 11 excerpts matched their cited page, and the saved PDF digest matched the earlier issuer download.
+
+Separate REST verification at 11:42:46?53 UTC returned HTTP 200 for POST /search, GET /routes/:routeId, and POST /call. Local run 433fb6b7-d0e7-4ec6-8824-95e56db8f03e recorded successful operations 23?25. Exa returned ten results including the target PDF.
+
+No hosted response exposed a confirmed credit charge. The operator reported no usage displayed after the MCP run. During testing, the local ledger reserved 10 credits per operation as an operator planning estimate. This was not a provider-confirmed ceiling. No paid overage was authorized. The existing production reserve protections remain in place. Reconcile before further execution.
+
+The production browser reopened the saved live run and displayed two successful MCP execution responses. [Integration screenshot](docs/screenshots/live-integrations.png) and [sanitized live evidence](docs/live-icar-evidence.json). A live PDF report was printed locally. The dated matrix below records the earlier offline verification state. The successful live observations above supersede the earlier MCP, service discovery, provider execution and REST blockers. Model inference and public writable hosting remain unverified.
+
 All timestamps are UTC on 2027-01-01. Times for blocked or unperformed tasks denote a prerequisite review, never a provider event. Environment was Windows, Node 22.20, installed Chrome and a local Docker Desktop Linux engine. No third-party execution identifiers or bills are inferred from local SQLite row numbers.
 
 | Time | Objective and method | Result | Observations and limits |
