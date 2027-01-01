@@ -194,6 +194,8 @@ export class Hosted implements Transport {
                 .object({
                   type: z.literal("string"),
                   description: z.string().optional(),
+                  minLength: z.number().int().nonnegative().optional(),
+                  maxLength: z.number().int().positive().optional(),
                 })
                 .strict(),
             })

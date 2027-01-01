@@ -11,14 +11,28 @@ export function program(payload: Record<string, unknown>) {
     !/\b(?:eval|Function|fetch|import|require|constructor|globalThis|process|while|for)\b/i.test(
       code,
     ) &&
+      !/[$`;\\]/.test(code) &&
       process.env.PRODUCK_REVIEWED_CODE_SHA256?.split(",").includes(
         digest(code),
-      ) &&
-      /^async\s*\(\s*\)\s*=>\s*[a-zA-Z]\w*\(\s*\{[^{}()$`;\\]*\}\s*\)$/.test(
-        code,
       ),
     "Unreviewed program",
   );
-  JSON.parse(code.slice(code.indexOf("{"), code.lastIndexOf("}") + 1));
+  const match =
+    /^async\s*\(\s*\)\s*=>\s*(?:await\s+)?[a-zA-Z]\w*(?:\.[a-zA-Z]\w*)?\(([\s\S]*)\)$/.exec(
+      code,
+    );
+  check(Boolean(match), "Unreviewed program");
+  const args: unknown = JSON.parse("[" + match![1] + "]");
+  check(
+    Array.isArray(args) &&
+      ((args.length === 1 && isPlainObject(args[0])) ||
+        (args.length === 2 &&
+          typeof args[0] === "string" &&
+          isPlainObject(args[1]))),
+    "Unreviewed program",
+  );
   return code;
+}
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
