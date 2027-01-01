@@ -21,3 +21,9 @@ The application rejects invalid authentication flags and configured passwords sh
 Provider cache access now requires matching approval and separates services, transports and reviewed programs. The new cache keys do not reuse older entries. A previously cached operation can therefore require a new reservation if explicitly run live. Cached results and provider response text are filtered before storage. Existing cache data remains private and is not retroactively scrubbed.
 
 The initial npm audit reported seven entries including PDF.js, Vitest, Vite, esbuild and transitive PostCSS. Updated dependencies and pinned Next's nested PostCSS. A follow-up `npm.cmd audit --omit=dev` returned zero known vulnerabilities. This result is time-specific. Re-run before publishing. Tests exercise malicious origins, unauthenticated file requests, malformed inputs, quote validation, duplicate decisions, formula injection, migrations and reservation contention. This is a local review without independent security certification.
+
+## Follow-up · 1 January 2027
+
+Either live flag requires a strong workspace password even on loopback. Without one, middleware returns 503. The public historical review has no mutation routes, user sessions or provider calls. Its default-deny CSP blocked a host-injected script. Static interaction worked with the policy intact.
+
+Compared all 219 reachable Git blobs at intake with configured key values and selected credential patterns. No matches. This scan cannot rule out all past exposure. Rotate any credential subsequently found in history and review its usage immediately. Report issues privately to the maintainer. Never attach a database, raw cache or credentials to public issues.

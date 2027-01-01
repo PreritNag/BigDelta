@@ -1,5 +1,7 @@
 # Recording guide
 
+[Watch the captioned historical walkthrough](docs/BidDelta-offline.webm) · 82.56 seconds. This recording shows the local workflow, an empty provider ledger and a fictional bidder. It is separate from the proposed live recording below.
+
 ## Offline backup · 2 minutes 40 seconds
 
 Use an isolated workspace. With a production build in place run
