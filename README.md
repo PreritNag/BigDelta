@@ -1,4 +1,4 @@
-# BidDelta 3.0
+# BidDelta 
 
 **Catch tender amendments before they become costly bid mistakes.**
 
