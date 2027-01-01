@@ -160,5 +160,5 @@ BigDelta/
 | --- | --- |
 | **Team** | LONELY |
 | **Team Leader** | Aditya Saurav (`sinhaady14@gmail.com`) |
-| **Teammate** | Prerit Nag |
+| **Teammate** | Prerit Nag (`preritnag4@gmail.com`) |
 | **Discord** | `adityasinha5002` |
