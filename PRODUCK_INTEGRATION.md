@@ -17,7 +17,7 @@ The six-request development limit remains unchanged. The two-service regression 
 
 ## Decision and evidence
 
-The supplied December kickoff deck describes one MCP URL or REST API for agent discovery and calls. The image-based [manual](docs/PRODUCK%28MANUAL%29.pdf) says to configure provider keys under **Connections** (PDF page 4), judges multi-service work using MCP (page 7), and shows HTTP bearer setup for MCP (page 8). REST is presented as an integration option. Confirmation that REST alone earns the MCP judging credit is outstanding. The public August event page describes different tracks. Do not rely on it for the December rules.
+The supplied December kickoff deck describes one MCP URL or REST API for agent discovery and calls. The organizer manual says to configure provider keys under **Connections**, judges multi-service work using MCP, and shows HTTP bearer setup for MCP. REST is presented as an integration option. Confirmation that REST alone earns the MCP judging credit is outstanding. The public August event page describes different tracks. Do not rely on it for the December rules.
 
 The local plugin registers a workflow MCP server with saved journeys and app tools. This does not establish that the hosted agent router exposes the same tools or authentication. The preliminary inspection found no successful live call. The [public quickstart](https://agentic.tryproduck.com/quickstart) was read directly on 1 January 2027. It documents bearer-authenticated REST and a Streamable HTTP MCP server with search and execute. Hosted route schemas, provider access for this account, credential linkage, credit prices, error envelopes, workflow capture and run identifiers remain unverified. No provider claim is inferred from an installed plugin.
 
