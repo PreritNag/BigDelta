@@ -1,6 +1,15 @@
 import { NextResponse, type NextRequest } from "next/server";
 export function middleware(req: NextRequest) {
   const password = process.env.WORKSPACE_PASSWORD;
+  const publicDemo = process.env.PUBLIC_JUDGE_DEMO === "true";
+  if (
+    publicDemo &&
+    (req.nextUrl.pathname === "/" || req.nextUrl.pathname === "/judge.html")
+  ) {
+    const destination = req.nextUrl.clone();
+    destination.pathname = "/judge.html";
+    return NextResponse.rewrite(destination);
+  }
   const requireAuth = (process.env.REQUIRE_AUTH ?? "false")
     .trim()
     .toLowerCase();
@@ -53,7 +62,12 @@ export function middleware(req: NextRequest) {
     )
   )
     return new Response("Private loopback access only", { status: 403 });
-  const page = ["/", "/report"].includes(req.nextUrl.pathname);
+  if (publicDemo && req.nextUrl.pathname === "/workspace") {
+    const destination = req.nextUrl.clone();
+    destination.pathname = "/";
+    return NextResponse.rewrite(destination);
+  }
+  const page = ["/", "/workspace", "/report"].includes(req.nextUrl.pathname);
   const headers = new Headers(req.headers);
   let policy = "";
   if (page && process.env.NODE_ENV === "production") {
