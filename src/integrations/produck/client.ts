@@ -107,6 +107,16 @@ export class ProduckClient {
           `Produck request failed: ${method} ${logPath} returned HTTP ${response.status}`,
         );
       }
+      if (
+        response.headers
+          .get("content-type")
+          ?.split(";")[0]
+          .trim()
+          .toLowerCase() !== "application/json"
+      ) {
+        await response.body?.cancel().catch(() => {});
+        throw Error("Produck request failed: expected JSON");
+      }
       return await bounded(response);
     } catch (error) {
       if (

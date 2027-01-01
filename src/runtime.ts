@@ -214,7 +214,12 @@ export async function request(
         client = new Hosted(run, signal, tick);
         sessions.set(run, client);
         const capabilities = await client.open();
-        await log("MCP schema matches", capabilities.join(", ") || "None");
+        await log(
+          "MCP schema matches",
+          client.diagnostics.protocolVersion +
+            " · " +
+            (capabilities.join(", ") || "None"),
+        );
       }
       response = await client.invoke(
         tool === "execute" ? "execute" : "search/code",
@@ -416,7 +421,7 @@ export async function discover(
       check(
         data &&
           typeof data === "object" &&
-          (!route.output || route.output in data),
+          (!route.output || Object.hasOwn(data, route.output)),
         "Output schema mismatch",
       );
       const links = [

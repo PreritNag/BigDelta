@@ -6,7 +6,10 @@ export function middleware(req: NextRequest) {
     .toLowerCase();
   if (
     !["true", "false"].includes(requireAuth) ||
-    (requireAuth === "true" && !password) ||
+    ((requireAuth === "true" ||
+      process.env.PRODUCK_LIVE_MODE === "true" ||
+      process.env.LLM_LIVE === "true") &&
+      !password) ||
     (password && password.trim().length < 16)
   )
     return new Response(
