@@ -36,6 +36,21 @@ it("refuses ambiguous authentication settings and weak passwords", () => {
   expect(middleware(req).status).toBe(401);
 });
 
+it.each(["PRODUCK_LIVE_MODE", "LLM_LIVE"])(
+  "requires authentication even on loopback for %s",
+  (flag) => {
+    vi.stubEnv("WORKSPACE_PASSWORD", "");
+    vi.stubEnv("REQUIRE_AUTH", "false");
+    vi.stubEnv(flag, "true");
+    expect(
+      middleware(
+        new NextRequest("http://localhost/", {
+          headers: { host: "localhost" },
+        }),
+      ).status,
+    ).toBe(503);
+  },
+);
 it("redacts cached text before encoding and rechecks grants on cache hits", async () => {
   const secret = 'test-"password"-only';
   vi.stubEnv("WORKSPACE_PASSWORD", secret);

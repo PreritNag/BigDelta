@@ -51,7 +51,7 @@ export async function reserve(e: Entry, cached = false) {
  <=min(${total || 0},coalesce((select balance from reconciliation order by id desc limit 1),500))-250)`);
   check(
     result.rowsAffected === 1,
-    "Reserve, circuit or call limit reached, or duplicate request",
+    "Request stopped by the 250-credit reserve, run limit, repeated failures or duplicate guard. Check Integrations before retrying.",
   );
   return Number(result.lastInsertRowid);
 }

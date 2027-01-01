@@ -12,8 +12,8 @@ if (
   );
   console.info(publishedCatalog);
 } else {
-  if (process.env.PRODUCK_TRANSPORT === "MCP")
-    throw Error("REST smoke only. Review the MCP session separately.");
+  if (process.env.PRODUCK_TRANSPORT === "MCP" && mode !== "handshake")
+    throw Error("Use handshake for MCP or the workspace for investigation.");
   const { request, discover, enabled } = await import("../src/runtime");
   const { uid } = await import("../src/db");
   const log = async (title: string) => console.info(title);
@@ -21,7 +21,20 @@ if (
   const tick = () => {
     if (++calls > (mode === "discover" ? 1 : 3)) throw Error("Limit");
   };
-  if (mode === "discover") {
+  if (mode === "handshake" && process.env.PRODUCK_TRANSPORT === "MCP") {
+    const { Hosted } = await import("../src/integrations/produck/transport");
+    const id = uid();
+    const session = new Hosted(id);
+    console.info("MCP ledger run", id, new Date().toISOString());
+    try {
+      const names = await session.open();
+      console.info(session.diagnostics);
+      if (!names.includes("search") || !names.includes("execute"))
+        throw Error("Required MCP schemas unavailable");
+    } finally {
+      await session.close();
+    }
+  } else if (mode === "discover") {
     const result = await request(uid(), "services", {}, tick, log);
     console.info(catalogSummary(result));
   } else if (mode === "execute" && enabled()) {

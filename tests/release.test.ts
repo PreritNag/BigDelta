@@ -49,7 +49,21 @@ it("evaluates ICAR CIRCOT public eProcurement tables and isolates a different te
     expect(facts).toContainEqual(
       expect.objectContaining({ field, value, page }),
     );
-  expect(facts).toHaveLength(annotations.length);
+  const clauses = [
+    ["technical", "Class V contractors"],
+    ["experience", "80 (eighty) percent"],
+    ["turnover", "two (2) times the estimated cost"],
+  ];
+  for (const [field, phrase] of clauses)
+    expect(facts).toContainEqual(
+      expect.objectContaining({
+        field,
+        page: 26,
+        status: "Needs review",
+        excerpt: expect.stringContaining(phrase),
+      }),
+    );
+  expect(facts).toHaveLength(annotations.length + clauses.length);
   expect(
     facts.every(
       (f) =>
@@ -59,6 +73,11 @@ it("evaluates ICAR CIRCOT public eProcurement tables and isolates a different te
   ).toBe(true);
   await investigate(await start(p.id));
   const w = await workspace(p.id);
+  expect(w.summary?.identity?.map((h) => h.field)).toEqual([
+    "identifier",
+    "issuer",
+  ]);
+  expect(w.summary?.findings).toHaveLength(9);
   expect(w.proposals).toHaveLength(0);
   console.info(
     "ICAR annotated fields",
@@ -71,6 +90,18 @@ it("evaluates ICAR CIRCOT public eProcurement tables and isolates a different te
     w.selected?.status,
   );
 }, 25000);
+it("expires a lost worker without retrying a live investigation", async () => {
+  const id = await create({ title: "Interrupted investigation" });
+  const run = await start(id);
+  const db = await database();
+  await db.run(
+    sql`update agent_runs set updated=0,mode='Live' where id=${run}`,
+  );
+  expect((await workspace(id)).selected?.status).toBe("failed");
+  const { resume } = await import("../src/agent");
+  await expect(resume(run)).rejects.toThrow(/newly approved/);
+  expect(await start(id)).not.toBe(run);
+});
 it("guards exact identity and host extensions", () => {
   expect(matchesTender("BID.2026", "BIDx2026")).toBe(false);
   expect(matchesTender("A(12)+", "Ref A(12)+.")).toBe(true);

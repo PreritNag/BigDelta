@@ -171,6 +171,7 @@ export type DiscoveryHop = {
   url: string;
 };
 export type Summary = {
+  identity?: Fact[];
   discovery?: { document: string; hops: DiscoveryHop[] }[];
   documents?: string[];
   references?: { document: string; target: string; resolved: number }[];

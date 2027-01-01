@@ -1,37 +1,70 @@
 # BidDelta 3.0
 
-BidDelta checks a company’s bid against a chain of tender documents. It follows missing references, compares effective terms with the working checklist and reopens the responsible team’s work only after an operator approves a correction.
+BidDelta helps procurement, finance and engineering teams find bid commitments that a tender amendment has made obsolete. It compares the company's draft with the cited clauses, proposes a correction and reopens the responsible team's task only after review.
 
-**Release status** · Offline workflow tested. Live Produck, Gemini, Groq and Docker runtime proof remain open. Keep the 250-credit reserve intact. No external execution is needed for the local demo.
+**[Open the read-only demo](https://biddelta-tender-review.goldenpineapple1024.chatgpt.site)** · [Watch or download the 83-second walkthrough](docs/BidDelta-offline.webm) · [Verification ledger](LIVE_VERIFICATION.md)
 
-## Start on Windows
+The public demo uses three selected government PDFs from a closed tender and a fictional company. The writable workspace runs on a persistent Node server. Hosted Produck execution and model inference remain unverified.
 
-Use Node 22.20 and npm in this repository. For a clean checkout run
+![Bid review showing two outdated entries and a missing hardcopy deadline](docs/screenshots/review-1440.png)
 
-```powershell
-npm.cmd ci
-npm.cmd run build
-npm.cmd start
+## Try the case
+
+1. In the public demo, expand **Technical scope**. In the local workspace, choose **Load historical demo**, then **View bid review**. The original and second amendment reference a missing first amendment, recovered from the historical packet.
+2. Compare the 20 planned use cases with the 12 required on page 14. Page 15 also changes the payment trigger from five cases to three. The revised deadline already matches the draft.
+3. Locally, record a rationale, approve scope and reload **Checklist**. Engineering still has work to finish. Finance can review the second correction independently.
+4. Inspect **Activity**, **Integrations** and the impact graph. Export checklist CSV, investigation JSON or a printable report. Use the run selector to compare previous findings against current work.
+
+[Mobile review](docs/screenshots/review-390.png) · [Evidence drawer](docs/screenshots/evidence-1440.png)
+
+## Run locally
+
+Use Node 22.20 and npm. No API keys are needed for local review. On Windows use npm.cmd if PowerShell blocks npm scripts.
+
+```sh
+npm ci
+npm run build
+npm start
 ```
 
-Open http://127.0.0.1:3000. Choose **Load historical demo** or select the existing historical project and run an investigation. Use `npm.cmd run dev` for local editing. The optional `npm.cmd run seed` adds a historical project to the configured database. Standalone scripts read process variables. Next also loads local environment files. Keep these files private.
+Open http://127.0.0.1:3000. Use `npm run dev` for development, `npm run seed` to create the historical case, or `npm run judge` to generate a separate read-only HTML review in output/judge. Keep the local database and its sibling files directory together.
 
-## Use the workspace
+For a second case choose **New tender**, enter ID `2026_DARE_937190_1`, upload [the ICAR PDF](fixtures/circot.pdf) and select **Run investigation**. Expect a partial report. Review the turnover and similar-work alternatives on PDF page 26. [Source comparison](LIVE_VERIFICATION.md#source-review).
 
-1. Enter a project name, tender ID, department, reviewed official URL or uploaded PDF in **New tender**. Include the exact ID to establish identity. Add existing company terms and edit the company profile. Without a reviewed live plan, a title or URL alone leaves an evidence gap.
-2. Attach unlocked text PDFs under **Documents**. **Run investigation** uses local evidence by default. Watch the investigation timeline and inspect missing references. An unsupported document or unconfirmed tender remains open for review.
-3. Open the executive summary, table or impact graph. Inspect the exact quote, page, version and provenance. Review the proposed edit and enter a rationale. Approval changes the checklist and reopens the task. Record completion separately.
-4. Inspect **Activity** for decisions and revisions, **Integrations** for recorded operations and the run selector for previous findings. **Export** provides current CSV, investigation JSON and a print view with the selected investigation and current checklist.
+## What runs where
 
-For a second offline case, create a project with ID `2026_DARE_937190_1` and attach `fixtures/circot.pdf`. Its public file digest is pinned. Expect a partial review. The official PDF contains more obligations than the eight annotated fields.
+| Mode | Data and permissions |
+|---|---|
+| Public demonstration | Static HTML with six historical requirements, citations and timeline. No mutation endpoints or API keys. |
+| Local investigation | Uploaded text PDFs or a historical fixture. No outbound provider requests. URLs alone cannot establish a finding. |
+| Protected live investigation | Server-owned credentials, exact approved requests and confirmed price limits. The operator chooses the live option. No unattended replay. |
+| Production workspace | Single authenticated container, private persistent volume and HTTPS reverse proxy. [Deployment guide](DEPLOYMENT.md). |
 
-## Verification and operating guides
+The [environment template](.env.example) documents required formats. Copy settings into a private environment only when needed. Keep both live flags false for offline work. Enable authentication and supply a unique workspace password for any network deployment. Standalone scripts use process variables.
 
-See [judging evidence and outstanding requirements](HACKATHON_SUBMISSION.md#judging-evidence). To exercise two simulated MCP services with a real PDF and no paid requests, run `npm.cmd test -- tests/mcp-investigation.test.ts`. The test checks the source trail, cached replay and revoked approval.
+### Produck
 
-- [Traceability](REQUIREMENTS_TRACEABILITY.md), [plan](IMPLEMENTATION_PLAN.md), [progress](PROGRESS.md) and [release gates](RELEASE_CHECKLIST.md)
-- [Architecture](ARCHITECTURE.md), [API](API_CONTRACTS.md), [Produck](PRODUCK_INTEGRATION.md) and [private settings template](.env.example)
-- [Security](SECURITY_REVIEW.md), [deployment](DEPLOYMENT.md), [test commands](TEST_REPORT.md) and [evaluation](EVALUATION.md)
-- [Demo scripts](DEMO.md), [submission draft](HACKATHON_SUBMISSION.md) and [release report](RELEASE_REPORT.md)
+The primary **MCP** adapter negotiates a session, checks the tool schemas, and permits only reviewed Code Mode programs. Search ranks reviewed routes. A separate attachment capability can follow an official index to a PDF. The investigator records the execution trail and checks the downloaded document before citing a clause. **REST** is a separately selected transport. Local tests simulate both paths. No account route, two-service live run or remote billing result is claimed.
 
-The MEA packet is a selected closed historical case and the company is fictional. BidDelta never submits bids, signs documents, initiates payments or guarantees eligibility.
+Use the [integration guide](PRODUCK_INTEGRATION.md) before configuring grants. Preserve 250 credits and establish a maximum charge before any potentially billable operation. Optional Gemini and Groq extraction requires separately approved document hashes. Model suggestions remain subject to human review.
+
+### Architecture
+
+Next.js App Router and React serve the workspace, Radix dialogs and React Flow graph. Node routes validate input with Zod. The investigator processes PDF.js pages, persists findings through Drizzle and SQLite, and streams durable timeline entries over SSE. [System and protocol diagrams](ARCHITECTURE.md) · [HTTP contracts](API_CONTRACTS.md)
+
+## Verify
+
+```sh
+npm run check
+npm run lint
+npm test
+npm audit
+npm run build
+npm run e2e
+node scripts/persistence.mjs
+node scripts/container.mjs
+```
+
+The browser check needs Chrome and the final command needs Docker Compose. [Test instructions](TEST_REPORT.md) · [Security review](SECURITY_REVIEW.md) · [Release checklist](RELEASE_CHECKLIST.md) · [Submission draft](HACKATHON_SUBMISSION.md)
+
+Scans need a readable text copy. Complex tables, conflicting dates, missing amendments and eligibility decisions need human review. Readiness measures completed assessed requirements only. BidDelta never signs, pays or submits a bid.

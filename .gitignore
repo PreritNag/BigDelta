@@ -11,6 +11,10 @@ dist/
 .env.*
 !.env.example
 .aws/
+.vercel/
+output/judge/
+output/pdf/
+output/BidDelta-offline.webm
 .codex/
 .agents/
 *.key

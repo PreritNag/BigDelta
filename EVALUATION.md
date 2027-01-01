@@ -2,6 +2,10 @@
 
 Test environment was Windows, Node 22.20, SQLite on disk, no paid keys used. The timings below are from one verbose run with concurrent test files and isolated databases. All annotations were made by the implementing operator. This is a regression set, with no blinded holdout or independent reviewer.
 
+## Additional review on 1 January 2027
+
+The [fresh issuer download and field comparison](LIVE_VERIFICATION.md#source-review) extend the original eight ICAR annotations. The final regression adds page 26 registration, turnover and experience clauses for manual review. Two identity fields are separate from nine requirements. The eight-field measurements below describe the earlier suite.
+
 ## Ground truth
 
 - Closed MEA case GEM/2024/B/4951284. [Original](https://www.mea.gov.in/Portal/Tender/5744_1/1_gem_published_tender_final-1.pdf), [minutes and Corrigendum 1](https://www.mea.gov.in/Portal/Tender/5751_1/2_minutes_of_pre_bd_meeting_and_corrigendum-1.pdf) and [Corrigendum 2](https://www.mea.gov.in/Portal/Tender/5786_1/1_Corrigendum_2-1.pdf). The reviewed subset contains six fields. The draft has two outdated entries, one missing hardcopy deadline and three satisfied entries. Scope changes from 20 to 12 additional use cases, and the payment trigger changes from five to three. Four 5% instalments persist. Submission changes from 29 May to 12 June to 24 June 2024. INR 2,175,000 is unchanged. STQC remains an acceptable option. The first amendment aligns the inconsistent physical submission dates. This is a curated three-file chain. Additional GeM notices 3.pdf and 4.pdf are outside the assessed packet.

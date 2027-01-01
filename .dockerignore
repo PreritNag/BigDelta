@@ -12,6 +12,9 @@ test-results
 .codex
 .aws
 .github
+.vercel
+output
+tmp
 *.pem
 *.key
 *.sqlite

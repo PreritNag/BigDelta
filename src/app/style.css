@@ -2,7 +2,7 @@
 @source "./";
 :root {
   --ink: #1a2b35;
-  --dim: #65727e;
+  --dim: #546574;
   --border: #dfe5e7;
   --green: #087961;
   --mint: #e6f5ef;
@@ -505,6 +505,80 @@ footer,
 }
 .event summary {
   font-weight: 550;
+  flex-wrap: wrap;
+}
+.stage,
+.transportGrid {
+  display: flex;
+  gap: 16px;
+  margin: 16px 0;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.stage progress {
+  accent-color: var(--green);
+  width: 96px;
+}
+.transportGrid > div {
+  flex: 1 1 260px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #f8fafb;
+}
+.transportGrid p {
+  margin: 4px 0;
+}
+.pad,
+.runline,
+.sectionHead,
+.heading,
+.meta,
+.warning,
+.notice,
+.report {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.runline,
+.sectionHead,
+.toolbar,
+.actions,
+footer {
+  flex-wrap: wrap;
+}
+.runline select,
+.filter select,
+.search input {
+  max-width: 100%;
+  min-width: 0;
+}
+.search,
+.filter {
+  max-width: 100%;
+}
+.nav[aria-current="page"] {
+  font-weight: 600;
+}
+@media (max-width: 640px) {
+  .toolbar .search,
+  .toolbar .filter {
+    width: 100%;
+  }
+  .toolbar input,
+  .toolbar select {
+    flex: 1;
+  }
+  .actions .btn {
+    min-height: 44px;
+  }
+  .event {
+    margin-inline: 0;
+    padding: 12px;
+  }
+  .event p {
+    margin-left: 0;
+  }
 }
 .event summary svg {
   color: var(--green);
@@ -603,7 +677,7 @@ blockquote {
   font-size: 13px;
 }
 .decision {
-  position: sticky;
+  position: static;
   bottom: 0;
   background: white;
   border-top: 1px solid var(--border);

@@ -87,7 +87,7 @@ it("mock only: negotiates MCP, checks schemas and session, reads SSE and closes"
   expect(() => normalize({ success: false })).toThrow();
   await expect(bounded(new Response('{"too":"long"}'), 3)).rejects.toThrow();
 });
-it("accepts live Produck MCP schemas, helper calls, and colon/slash route IDs without loosening guards", async () => {
+it("mock only: accepts bounded MCP schemas, reviewed helper calls and colon/slash route IDs", async () => {
   const { program } = await import("../src/integrations/produck/program");
   const { ProduckClient } = await import("../src/integrations/produck/client");
   const callCode =
@@ -103,9 +103,7 @@ it("accepts live Produck MCP schemas, helper calls, and colon/slash route IDs wi
   expect(() =>
     program({ code: 'async () => await produck.call({"x":1}); eval()' }),
   ).toThrow();
-  expect(() =>
-    program({ code: "async () => await produck.call()" }),
-  ).toThrow();
+  expect(() => program({ code: "async () => await produck.call()" })).toThrow();
   expect(() =>
     program({ code: 'async () => await produck.call({"a":1},{"b":2})' }),
   ).toThrow();
@@ -168,6 +166,91 @@ it("accepts live Produck MCP schemas, helper calls, and colon/slash route IDs wi
     id: "exa:post:/search",
   });
   expect(() => restClient.getRoute("exa:../secret")).toThrow();
+});
+it.each([
+  "malformed",
+  "expired",
+  "timeout",
+  "denied",
+  "interrupted",
+  "tool error",
+  "oversize",
+])("mock MCP rejects %s without retry or false success", async (scenario) => {
+  const run = crypto.randomUUID(),
+    code = 'async () => lookup({"query":"test"})';
+  vi.stubEnv("PRODUCK_REVIEWED_CODE_SHA256", digest(code));
+  const mock = vi.fn(async (_url: string, init: RequestInit) => {
+    const { id, method } = JSON.parse(String(init.body));
+    if (!id) return new Response(null, { status: 202 });
+    if (method === "initialize")
+      return Response.json(
+        {
+          jsonrpc: "2.0",
+          id,
+          result: {
+            protocolVersion: "2025-11-25",
+            capabilities: { tools: {} },
+          },
+        },
+        { headers: { "mcp-session-id": "private-session" } },
+      );
+    if (method === "tools/list")
+      return Response.json({
+        jsonrpc: "2.0",
+        id,
+        result: {
+          tools: [
+            {
+              name: "search",
+              inputSchema: {
+                type: "object",
+                required: ["code"],
+                properties: {
+                  code: {
+                    type: "string",
+                    maxLength: scenario === "oversize" ? 5 : 500,
+                  },
+                },
+              },
+            },
+          ],
+        },
+      });
+    if (scenario === "expired" || scenario === "denied")
+      return new Response("private response", {
+        status: scenario === "expired" ? 404 : 401,
+      });
+    if (scenario === "timeout")
+      throw new DOMException("private response", "TimeoutError");
+    if (scenario === "interrupted") throw Error("private response");
+    return Response.json({
+      jsonrpc: "2.0",
+      id,
+      result: {
+        isError: scenario === "tool error",
+        content: [{ type: "text", text: "private response" }],
+      },
+    });
+  });
+  vi.stubGlobal("fetch", mock);
+  const client = new Hosted(run, undefined, undefined, scenario);
+  await client.open();
+  expect(JSON.stringify(client.diagnostics)).not.toContain("private-session");
+  await expect(client.invoke("search/code", { code })).rejects.toThrow(
+    /MCP|length limits/,
+  );
+  if (scenario === "expired") {
+    await expect(client.invoke("search/code", { code })).rejects.toThrow(
+      /Unsupported/,
+    );
+    await client.close();
+  }
+  expect(mock).toHaveBeenCalledTimes(scenario === "oversize" ? 3 : 4);
+  expect(
+    await rows(
+      sql`select status,reserved from provider_executions where run=${run} and operation='tools/call'`,
+    ),
+  ).toEqual(scenario === "oversize" ? [] : [{ status: "failed", reserved: 1 }]);
 });
 it("mock only: search and crawl contribute different useful sources", async () => {
   const schema = { properties: { q: { type: "string" } } };

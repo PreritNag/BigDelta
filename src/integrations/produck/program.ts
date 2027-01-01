@@ -22,7 +22,29 @@ export function program(payload: Record<string, unknown>) {
       code,
     );
   check(Boolean(match), "Unreviewed program");
-  const args: unknown = JSON.parse("[" + match![1] + "]");
+  const args: unknown = JSON.parse("[" + match![1] + "]", (key, value) => {
+    check(
+      ![
+        "__proto__",
+        "constructor",
+        "prototype",
+        "headers",
+        "authorization",
+        "credentials",
+        "api_key",
+        "apiKey",
+      ].includes(key),
+      "Unreviewed program",
+    );
+    if (key === "route_id")
+      check(
+        typeof value === "string" &&
+          /^[a-zA-Z0-9_.:/-]{1,200}$/.test(value) &&
+          !value.includes(".."),
+        "Invalid reviewed route",
+      );
+    return value;
+  });
   check(
     Array.isArray(args) &&
       ((args.length === 1 && isPlainObject(args[0])) ||

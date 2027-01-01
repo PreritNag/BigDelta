@@ -1,5 +1,15 @@
 import { advance, controllers } from "./workflow";
-import { sql, write, one, rows, database, check, uid, json, Problem } from "./db";
+import {
+  sql,
+  write,
+  one,
+  rows,
+  database,
+  check,
+  uid,
+  json,
+  Problem,
+} from "./db";
 import { workspace } from "./store";
 import { compare, extractFacts } from "./analysis";
 import {
@@ -280,6 +290,7 @@ export async function investigate(id: string) {
       );
     await closeRun(id, log);
     await advance(id, "extracting");
+    await log("Extracting requirements", docs.size + " documents available");
     const facts: Fact[] = [];
     for (const d of docs.values()) {
       tick();
@@ -331,6 +342,7 @@ export async function investigate(id: string) {
       facts.push(...local);
     }
     await advance(id, "verifying");
+    await log("Validating evidence", facts.length + " candidate facts");
     signal.throwIfAborted();
     if (
       !facts.some((f) => !["identifier", "issuer"].includes(f.field)) &&
@@ -368,6 +380,10 @@ export async function investigate(id: string) {
           state.missing.push("Confirm amendment " + n);
     }
     await advance(id, "comparing");
+    await log(
+      "Comparing requirements",
+      "Checking the current bid against the source evidence",
+    );
     const findings = compare(
       facts,
       w.items,
@@ -386,6 +402,9 @@ export async function investigate(id: string) {
       ? (await workspace(w.id, w.reviewed!)).docs.map((d) => d.id)
       : [];
     const summary: Summary = {
+      identity: facts.filter(
+        (f) => f.field === "issuer" || f.field === "identifier",
+      ),
       ...(live ? { discovery } : {}),
       documents: [...docs.values()].map((d) => d.id),
       references: await rows(
@@ -400,8 +419,7 @@ export async function investigate(id: string) {
       calls: state.calls,
       steps: state.steps,
     };
-    summary.calls = state.calls;
-    summary.duration = Date.now() - run.started;
+    await log("Preparing report", "Saving citations and checklist decisions");
     const status =
       state.missing.length || verified < findings.length
         ? "partial"

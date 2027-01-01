@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "seed": "tsx scripts/seed.ts",
+    "judge": "tsx scripts/judge.tsx",
     "test": "vitest run",
     "e2e": "node scripts/browser.mjs",
     "check": "tsc --noEmit",

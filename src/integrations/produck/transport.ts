@@ -1,6 +1,7 @@
 import { preflight } from "./approval";
 import { z } from "zod";
-import { check, json } from "../../db";
+import { check, json, Problem } from "../../db";
+import { program } from "./program";
 import { digest } from "../../documents";
 import { bounded } from "./limit";
 import { ProduckClient } from "./client";
@@ -37,13 +38,7 @@ export function rest(entry: Entry, signal?: AbortSignal): Transport {
                   ? client.execute(program(body))
                   : client.searchCode(program(body)));
         const result = normalize(data);
-        const remote =
-          "runId" in result &&
-          typeof result.runId === "string" &&
-          /^[\da-f-]{36}$/i.test(result.runId)
-            ? result.runId
-            : undefined;
-        await settle(id, start, true, remote);
+        await settle(id, start, true, executionId(result));
         return result;
       } catch (e) {
         if (id) await settle(id, start, false);
@@ -62,10 +57,23 @@ export function normalize(data: unknown) {
   );
   return data;
 }
-import { program } from "./program";
+function executionId(data: object) {
+  if ("runId" in data && z.string().uuid().safeParse(data.runId).success)
+    return data.runId as string;
+}
+
+function toolResult(data: Record<string, unknown>) {
+  if (data.structuredContent !== undefined)
+    return normalize(data.structuredContent);
+  const text = z
+    .tuple([z.object({ type: z.literal("text"), text: z.string() })])
+    .parse(data.content)[0].text;
+  return normalize(JSON.parse(text));
+}
 const envelope = z.object({
   jsonrpc: z.literal("2.0"),
   id: z.number(),
+  error: z.never().optional(),
   result: z.record(z.string(), z.unknown()),
 });
 const tools = z.object({
@@ -84,18 +92,37 @@ export class Hosted implements Transport {
   private version = "";
   private seq = 0;
   private current = "Produck MCP";
-  private available = new Set<string>();
+  private available = new Map<
+    string,
+    { minLength?: number; maxLength?: number }
+  >();
+  get diagnostics() {
+    return {
+      protocolVersion: this.version,
+      sessionIssued: !!this.session,
+      compatibleTools: [...this.available].map(([name, limits]) => ({
+        name,
+        input: "code",
+        ...limits,
+      })),
+    };
+  }
   constructor(
     private run: string,
     private signal?: AbortSignal,
     private tick: () => void = () => {},
     private service = "Produck MCP",
   ) {}
-  private async rpc(method: string, params: object = {}, notification = false) {
+  private async rpc<T>(
+    method: string,
+    params: object,
+    parse: (data: Record<string, unknown>) => T,
+  ) {
     const apiKey = process.env.PRODUCK_API_KEY;
     check(apiKey && process.env.PRODUCK_LIVE_MODE === "true", "Live disabled");
     const id = ++this.seq,
       del = method === "close",
+      notification = method === "notifications/initialized",
       start = Date.now();
     const service = method === "tools/call" ? this.current : "Produck MCP";
     preflight("MCP", service, method, params);
@@ -137,7 +164,14 @@ export class Hosted implements Transport {
       });
       if (!response.ok) {
         await response.body?.cancel().catch(() => {});
-        check(false, "MCP request rejected");
+        if (response.status === 404 && this.session) {
+          this.session = "";
+          this.available.clear();
+          throw new Problem(
+            "MCP session expired. Review reservations before a new run.",
+          );
+        }
+        check(false, "MCP request rejected (HTTP " + response.status + ")");
       }
       if (method === "initialize")
         this.session =
@@ -148,9 +182,16 @@ export class Hosted implements Transport {
             .parse(response.headers.get("mcp-session-id")) ?? "";
       let data: Record<string, unknown> = {};
       if (!notification && !del) {
-        const event = response.headers
+        const mime = response.headers
           .get("content-type")
-          ?.includes("text/event-stream");
+          ?.split(";")[0]
+          .trim()
+          .toLowerCase();
+        const event = mime === "text/event-stream";
+        if (!event && mime !== "application/json") {
+          await response.body?.cancel().catch(() => {});
+          throw new Problem("Unexpected MCP response type");
+        }
         const parsed = envelope.parse(
           await bounded(response, 4000000, event ? id : undefined),
         );
@@ -159,30 +200,53 @@ export class Hosted implements Transport {
           "MCP response rejected",
         );
         data = parsed.result;
-      } else await response.body?.cancel();
-      await settle(key, start, true);
-      return data;
+      } else {
+        await response.body?.cancel();
+        check(
+          !notification || response.status === 202,
+          "MCP notification not acknowledged",
+        );
+      }
+      const result = parse(data);
+      await settle(
+        key,
+        start,
+        true,
+        method === "tools/call" && result && typeof result === "object"
+          ? executionId(result)
+          : undefined,
+      );
+      return result;
     } catch (e) {
       await settle(key, start, false);
-      throw e;
+      if (e instanceof Problem) throw e;
+      throw new Problem(
+        e instanceof Error && e.name === "TimeoutError"
+          ? "MCP request timed out"
+          : "MCP communication or response validation failed",
+      );
     }
   }
   async open() {
     check(!this.version, "Already initialized");
-    const init = await this.rpc("initialize", {
-      protocolVersion: versions[0],
-      capabilities: {},
-      clientInfo: { name: "BidDelta", version: "3.0" },
-    });
-    const v = z
-      .object({
-        protocolVersion: z.enum(versions),
-        capabilities: z.object({ tools: z.object({}) }),
-      })
-      .parse(init);
+    const v = await this.rpc(
+      "initialize",
+      {
+        protocolVersion: versions[0],
+        capabilities: {},
+        clientInfo: { name: "BidDelta", version: "3.0" },
+      },
+      (init) =>
+        z
+          .object({
+            protocolVersion: z.enum(versions),
+            capabilities: z.object({ tools: z.object({}) }),
+          })
+          .parse(init),
+    );
     this.version = v.protocolVersion;
-    await this.rpc("notifications/initialized", {}, true);
-    const list = tools.parse(await this.rpc("tools/list"));
+    await this.rpc("notifications/initialized", {}, () => undefined);
+    const list = await this.rpc("tools/list", {}, (data) => tools.parse(data));
     for (const t of list.tools) {
       if (!["search", "execute"].includes(t.name)) continue;
       const s = z
@@ -206,9 +270,17 @@ export class Hosted implements Transport {
           description: z.string().optional(),
         })
         .strict();
-      if (s.safeParse(t.inputSchema).success) this.available.add(t.name);
+      const parsed = s.safeParse(t.inputSchema);
+      if (parsed.success) {
+        const { minLength, maxLength } = parsed.data.properties.code;
+        if (
+          list.tools.filter((other) => other.name === t.name).length === 1 &&
+          (minLength ?? 0) <= (maxLength ?? Infinity)
+        )
+          this.available.set(t.name, { minLength, maxLength });
+      }
     }
-    return [...this.available];
+    return [...this.available.keys()];
   }
   async invoke(
     op: Operation,
@@ -221,19 +293,25 @@ export class Hosted implements Transport {
       (op === "search/code" || op === "execute") && this.available.has(name),
       "Unsupported MCP capability",
     );
-    const data = await this.rpc("tools/call", {
-      name,
-      arguments: { code: program(payload) },
-    });
-    if (data.structuredContent) return normalize(data.structuredContent);
-    const text = z
-      .tuple([z.object({ type: z.literal("text"), text: z.string() })])
-      .parse(data.content)[0].text;
-    return normalize(JSON.parse(text));
+    const code = program(payload);
+    const { minLength = 0, maxLength = 3000 } = this.available.get(name)!;
+    const size = Array.from(code).length;
+    check(
+      size >= minLength && size <= maxLength,
+      "Reviewed program outside advertised length limits",
+    );
+    return this.rpc(
+      "tools/call",
+      {
+        name,
+        arguments: { code },
+      },
+      toolResult,
+    );
   }
   async close() {
     try {
-      if (this.session) await this.rpc("close");
+      if (this.session) await this.rpc("close", {}, () => undefined);
     } finally {
       this.available.clear();
       this.session = "";
