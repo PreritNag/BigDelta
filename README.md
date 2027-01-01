@@ -154,21 +154,11 @@ BigDelta/
 
 ---
 
-## Verification & Known Limitations
-
-- **Verified:** 41 automated tests, ESLint, TypeScript check, Next.js production build, Docker persistence check, Chromium E2E across 5 viewports, and live Produck MCP + REST execution against the real ICAR-CIRCOT tender.
-- **Scoped hosted live mode:** On Vercel, live execution is owner-authenticated and scoped to tender `2026_DARE_937190_1` (ICAR-CIRCOT Nagpur) with a 4 MiB hosted PDF cap.
-- **Billing & LLM transparency:** Produck did not return confirmed per-operation credit debits in the response envelopes, so the local ledger reserves a conservative planning estimate (10 credits/op). Live Gemini inference timed out during verification and remains disabled.
-- **Human-in-the-loop:** BidDelta assists procurement review; teams remain responsible for eligibility, compliance, and final bid submission decisions.
-
----
-
 ## Team
 
 | Detail | Information |
 | --- | --- |
 | **Team** | LONELY |
-| **Team Leader** | Aditya Sa (`sinhaady14@gmail.com`) |
+| **Team Leader** | Aditya Saurav (`sinhaady14@gmail.com`) |
 | **Teammate** | Prerit Nag |
 | **Discord** | `adityasinha5002` |
-| **Repository** | [github.com/Sinhaady/BigDelta](https://github.com/Sinhaady/BigDelta) |
