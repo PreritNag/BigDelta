@@ -161,6 +161,41 @@ export function extractFacts(d: DocumentData, custom = "") {
       ["duration", /\bPeriod Of Work\(Days\)\s+(\d+)\b/gi],
       ["issuer", /\bTender Inviting Authority Name (.{2,100}?) Address /gi],
     ];
+    // Preserve complete eligibility clauses, including alternatives, for human review.
+    // Never derive a monetary threshold from the example amounts that follow them.
+    const requirements: [Field, RegExp][] = [
+      [
+        "technical",
+        /\b(?:the )?contractors should be registered as contractors of Class [IVX]+[^.]{1,180}\./gi,
+      ],
+      [
+        "technical",
+        /\b(?:the )?contractors should be registered as Class [IVX]+ contractors [^.]{1,180}\./gi,
+      ],
+      [
+        "turnover",
+        /\b(?:the )?applicant has achieved a minimum annual turnover [^.]{1,350}\./gi,
+      ],
+      [
+        "experience",
+        /\b(?:successfully completed or substantially completed) similar works during .{1,700}?one similar completed work costing [^.]{1,130}\./gi,
+      ],
+    ];
+    for (const [field, pattern] of requirements)
+      for (const m of page.matchAll(pattern))
+        if (out.length < 200)
+          out.push(
+            makeFact(
+              d,
+              field,
+              m[0],
+              i + 1,
+              m[0],
+              rank,
+              "Eligibility",
+              "Clause excerpt",
+            ),
+          );
     for (const [field, re] of tables)
       for (const m of page.matchAll(re))
         if (out.length < 200)

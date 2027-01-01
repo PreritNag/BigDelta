@@ -86,6 +86,9 @@ export async function workspace(
   runId?: string,
 ): Promise<Workspace> {
   const p = await project(id);
+  // A stopped worker cannot emit a final event. Retain its ledger and checkpoint.
+  await write(sql`update agent_runs set status='failed',updated=${Date.now()}
+    where project=${id} and status='running' and updated<${Date.now() - 185000}`);
   const runs = await rows<Run>(
     sql`select id,project,status,mode,started,updated from agent_runs where project=${id} order by started desc`,
   );
