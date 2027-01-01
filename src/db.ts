@@ -7,12 +7,41 @@ export { sql };
 export const path = resolve(process.env.DATABASE_PATH || "data/biddelta.db");
 export const files = dirname(path) + "/files";
 async function connect() {
-  mkdirSync(files, { recursive: true });
-  const client = createClient({ url: "file:" + path.replaceAll("\\", "/") });
+  const remote = process.env.TURSO_DATABASE_URL?.trim();
+  if (process.env.VERCEL === "1" || remote) {
+    check(
+      remote &&
+        /^(libsql|https):\/\//.test(remote) &&
+        process.env.TURSO_AUTH_TOKEN,
+      "Configure Turso database credentials",
+      503,
+    );
+    check(
+      process.env.BLOB_READ_WRITE_TOKEN ||
+        (process.env.BLOB_STORE_ID && process.env.VERCEL_OIDC_TOKEN),
+      "Configure private Blob storage",
+      503,
+    );
+  } else {
+    mkdirSync(files, { recursive: true });
+  }
+  const client = createClient(
+    remote
+      ? { url: remote, authToken: process.env.TURSO_AUTH_TOKEN }
+      : { url: "file:" + path.replaceAll("\\", "/") },
+  );
   try {
     await client.executeMultiple(
       ["001", "002", "003"]
-        .map((id) => readFileSync("migrations/" + id + ".sql", "utf8"))
+        .map((id) => {
+          const migration = readFileSync("migrations/" + id + ".sql", "utf8");
+          return remote
+            ? migration.replace(
+                /^PRAGMA (?:busy_timeout|journal_mode)=.*;\r?\n/gm,
+                "",
+              )
+            : migration;
+        })
         .join("\n"),
     );
     return drizzle(client);

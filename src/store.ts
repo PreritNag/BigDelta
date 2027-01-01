@@ -152,8 +152,22 @@ export async function workspace(
     proposals,
     audit,
     summary,
-    live: enabled() && !p.demo,
+    live: enabled() && !p.demo && liveScopeMatches(p, profile),
   };
+}
+function liveScopeMatches(p: Project, profile: Profile) {
+  const raw = process.env.PRODUCK_LIVE_SCOPE;
+  if (!raw) return true;
+  try {
+    const scope = JSON.parse(raw);
+    return (
+      p.tender === scope.tender &&
+      profile.department === scope.department &&
+      !p.url
+    );
+  } catch {
+    return false;
+  }
 }
 export async function decide(
   id: string,

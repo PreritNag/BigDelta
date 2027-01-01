@@ -6,7 +6,8 @@ export function middleware(req: NextRequest) {
     .toLowerCase();
   if (
     !["true", "false"].includes(requireAuth) ||
-    ((requireAuth === "true" ||
+    ((process.env.VERCEL === "1" ||
+      requireAuth === "true" ||
       process.env.PRODUCK_LIVE_MODE === "true" ||
       process.env.LLM_LIVE === "true") &&
       !password) ||

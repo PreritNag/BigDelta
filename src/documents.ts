@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { lookup } from "node:dns/promises";
 import { get } from "node:https";
-import { check, Problem, uid, rows, write, files, json, sql } from "./db";
+import { check, Problem, uid, rows, write, json, sql } from "./db";
+import { fileLimit, storeEvidence } from "./evidence-storage";
 import { golden, type DocumentData, type Source, type Project } from "./model";
 export const packet = [
   "https://www.mea.gov.in/Portal/Tender/5744_1/1_gem_published_tender_final-1.pdf",
@@ -11,7 +12,7 @@ export const packet = [
   "https://www.mea.gov.in/Portal/Tender/5751_1/1_GeM-Corrigendum-1.pdf",
   "https://www.mea.gov.in/Portal/Tender/5803_2/2_2_GeM_Bid_Corrigendum-1-1.pdf",
 ];
-export const limit = 25 * 1024 * 1024;
+export const limit = fileLimit;
 export function official(s: string) {
   try {
     const u = new URL(s);
@@ -129,7 +130,7 @@ export async function download(
 export async function extract(bytes: Buffer) {
   check(
     bytes.length <= limit && bytes.subarray(0, 5).toString() === "%PDF-",
-    "Invalid PDF or larger than 25 MB",
+    "Invalid PDF or larger than " + limit / (1024 * 1024) + " MB",
     422,
   );
   const pdf = await import("pdfjs-dist/legacy/build/pdf.mjs");
@@ -164,6 +165,15 @@ export async function extract(bytes: Buffer) {
         "Password protected PDF. Attach an unlocked text copy.",
         422,
       );
+    if (e instanceof Error) {
+      console.warn(
+        "PDF extraction failed",
+        e.name,
+        /worker|module/i.test(e.message)
+          ? "worker or module initialization"
+          : "document parsing",
+      );
+    }
     throw new Problem(
       "Cannot extract this PDF. Use an unlocked PDF up to 250 pages.",
       422,
@@ -297,7 +307,7 @@ export async function savePdf(
           : "ID unconfirmed";
   const id = uid(),
     retrieved = Date.now();
-  if (!existsSync(files + "/" + hash)) writeFileSync(files + "/" + hash, bytes);
+  await storeEvidence(hash, bytes);
   const saved = await write(
     sql`insert or ignore into documents values(${id},${p.id},${hash},${source},${version},${issuer},${published},${retrieved},${json(pages)},${quality},${authority})`,
   );

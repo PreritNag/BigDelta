@@ -51,6 +51,7 @@ import { equivalent, readiness } from "../analysis";
 import { publishedCatalog } from "../integrations/produck/catalog";
 import { Button } from "./button";
 const Graph = dynamic(() => import("./graph"), { ssr: false });
+const uploadMaxMb = process.env.NEXT_PUBLIC_BIDDELTA_HOSTED === "true" ? 4 : 25;
 const nav = [
   ["Bid review", LayoutDashboard],
   ["Investigation", ScanSearch],
@@ -103,6 +104,7 @@ async function api<T>(
     );
   });
   if (r.status === 401) throw Error("Sign in again to access the workspace.");
+  if (r.status === 413) throw Error("PDF exceeds the deployment upload limit.");
   if (r.status === 503)
     throw Error(
       "Workspace unavailable. Check the server and authentication settings.",
@@ -328,8 +330,8 @@ export default function Page() {
       let feedback = "";
       for (const file of files) {
         try {
-          if (file.size > 25 * 1024 * 1024)
-            throw Error("Choose a PDF under 25 MB.");
+          if (file.size > uploadMaxMb * 1024 * 1024)
+            throw Error("Choose a PDF under " + uploadMaxMb + " MB.");
           const saved = await api<{ quality: string }>(
             "projects/" + id + "/documents",
             file,
@@ -379,7 +381,7 @@ export default function Page() {
   }
   const upload = (
     <label>
-      PDF document · up to 25 MB
+      PDF document · up to {uploadMaxMb} MB
       <input
         type="file"
         multiple

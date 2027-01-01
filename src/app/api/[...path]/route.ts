@@ -1,8 +1,8 @@
 import { cancel } from "../../../workflow";
 import { after } from "next/server";
-import { readFileSync } from "node:fs";
+import { readEvidence } from "../../../evidence-storage";
 import { z } from "zod";
-import { sql, check, Problem, rows, one, write, files } from "../../../db";
+import { sql, check, Problem, rows, one, write } from "../../../db";
 import {
   workspace,
   create,
@@ -264,7 +264,7 @@ async function handler(
         sql`select hash from documents where id=${id}`,
       );
       check(/^[a-f0-9]{64}$/.test(d.hash), "Invalid evidence record");
-      const pdf = readFileSync(files + "/" + d.hash);
+      const pdf = await readEvidence(d.hash);
       check(digest(pdf) === d.hash, "Evidence integrity check failed");
       return new Response(new Uint8Array(pdf), {
         headers: {
