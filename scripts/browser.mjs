@@ -220,6 +220,12 @@ try {
     origin + "/report?project=" + icar + "&run=" + saved.selected.id,
   );
   await icarReport.locator(".report").waitFor();
+  assert.equal(
+    await icarReport
+      .locator('.report a[href^="https://circot.icar.gov.in/"]')
+      .count(),
+    11,
+  );
   mkdirSync("output/pdf", { recursive: true });
   await icarReport.pdf({ path: "output/pdf/ICAR-review.pdf", format: "A4" });
   await icarReport.close();

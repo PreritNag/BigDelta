@@ -66,7 +66,13 @@ export function Brief({ w }: { w: Workspace }) {
       {w.summary?.identity?.map((h) => (
         <a
           key={h.id}
-          href={"/api/documents/" + h.document + "#page=" + h.page}
+          href={
+            (h.source.startsWith("https://")
+              ? h.source
+              : "/api/documents/" + h.document) +
+            "#page=" +
+            h.page
+          }
           target="_blank"
           rel="noreferrer"
         >
