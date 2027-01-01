@@ -63,6 +63,16 @@ export function Brief({ w }: { w: Workspace }) {
     executive(w);
   return (
     <div className="brief">
+      {w.summary?.identity?.map((h) => (
+        <a
+          key={h.id}
+          href={"/api/documents/" + h.document + "#page=" + h.page}
+          target="_blank"
+          rel="noreferrer"
+        >
+          {labels[h.field]} · {h.value} · p. {h.page} · {h.status} ↗
+        </a>
+      ))}
       <p>
         <b>{w.snapshot?.profile.name || w.profile.name || "Company review"}</b>{" "}
         · {docs.length} documents · {amendments.length} amendments ·{" "}
@@ -90,6 +100,16 @@ export function Brief({ w }: { w: Workspace }) {
   );
 }
 export function Evidence({ w, f }: { w: Workspace; f: Finding }) {
+  const history = [...f.history];
+  // Put paired old and new wording from the same amendment side by side.
+  if (
+    history.length > 2 &&
+    history.every((h) => h.document === history[0].document)
+  )
+    history.sort(
+      (a, b) =>
+        a.page - b.page || a.clause.localeCompare(b.clause) || a.rank - b.rank,
+    );
   return (
     <>
       <p>
@@ -102,7 +122,7 @@ export function Evidence({ w, f }: { w: Workspace; f: Finding }) {
         <small>Previous effective value · {f.previousValue}</small>
       )}
       <div className="citationGrid">
-        {f.history.map((h) => {
+        {history.map((h) => {
           const doc = w.docs.find((d) => d.id === h.document);
           return (
             <div key={h.id} className="excerpt">
@@ -185,6 +205,13 @@ export function DiscoveryEvidence({ w }: { w: Workspace }) {
                 );
               })}
             </ol>
+            <p>
+              Supported findings ·{" "}
+              {w.summary?.findings
+                .filter((f) => f.history.some((h) => h.document === document))
+                .map((f) => labels[f.field])
+                .join(", ") || "None"}
+            </p>
           </div>
         );
       })}
@@ -202,6 +229,33 @@ export function Inspector({ w }: { w: Workspace }) {
       </div>
       <div className="pad">
         <b>{w.tender || w.title}</b>
+        {w.selected && <small>Investigation {w.selected.id}</small>}
+        <div className="transportGrid">
+          {["MCP", "REST"].map((transport) => {
+            const records = x.filter((c) => c.transport === transport);
+            const fresh = records.filter(
+              (c) =>
+                c.status === "success" &&
+                (c.operation === "call" || c.request === "execute"),
+            );
+            return (
+              <div key={transport}>
+                <strong>Produck {transport}</strong>
+                <p>
+                  {fresh.length
+                    ? fresh.length + " successful execution responses"
+                    : "No verified provider execution"}
+                </p>
+                <small>
+                  {records.filter((c) => c.status === "cached").length} cached ·{" "}
+                  {records.filter((c) => c.status === "failed").length} failed ·{" "}
+                  {records.filter((c) => c.status === "reserved").length}{" "}
+                  unsettled
+                </small>
+              </div>
+            );
+          })}
+        </div>
         <p>
           {w.events.find((e) => e.title === "Plan created")?.detail ||
             "Run an investigation to record an objective."}
@@ -240,7 +294,12 @@ export function Inspector({ w }: { w: Workspace }) {
         {x.map((c) => (
           <details className="event" key={c.id} open>
             <summary>
-              #{c.id} · {c.transport} · {c.service} / {c.operation} · {c.status}
+              #{c.id} · {c.transport} · {c.service} / {c.operation} ·{" "}
+              {c.status === "reserved"
+                ? w.selected?.status === "running"
+                  ? "Running"
+                  : "Unverified"
+                : c.status}
             </summary>
             <p>
               {stamp(c.started)} · {c.ms === null ? "No timing" : c.ms + " ms"}{" "}
@@ -248,7 +307,7 @@ export function Inspector({ w }: { w: Workspace }) {
             </p>
             <small>
               Reserved {c.reserved} · Reported {c.reported ?? "Unknown"} ·
-              Estimate {c.estimate ?? "Unknown"} · Provider ID{" "}
+              Estimate {c.estimate ?? "Unknown"} · Remote run ID{" "}
               {c.remote || "Unavailable"}
             </small>
           </details>

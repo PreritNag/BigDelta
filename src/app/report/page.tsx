@@ -77,9 +77,19 @@ export default async function Report({
           </p>
           {f.history.map((h) => (
             <p key={h.id}>
-              <b>
+              <a
+                href={
+                  (h.source.startsWith("https://")
+                    ? h.source
+                    : "/api/documents/" + h.document) +
+                  "#page=" +
+                  h.page
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
                 {h.version} p. {h.page} {h.clause}
-              </b>{" "}
+              </a>{" "}
               · {h.method} · {h.status} · “{h.excerpt}”
             </p>
           ))}

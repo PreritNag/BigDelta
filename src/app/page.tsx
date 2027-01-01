@@ -88,6 +88,7 @@ async function api<T>(
   method = body ? "POST" : "GET",
 ): Promise<T> {
   const r = await fetch("/api/" + path, {
+    signal: AbortSignal.timeout(body instanceof File ? 60000 : 20000),
     method,
     cache: "no-store",
     headers: {
@@ -96,6 +97,10 @@ async function api<T>(
         body instanceof File ? "application/pdf" : "application/json",
     },
     body: body instanceof File ? body : body ? JSON.stringify(body) : undefined,
+  }).catch(() => {
+    throw Error(
+      "Workspace connection interrupted. Refresh to check saved changes before retrying.",
+    );
   });
   if (r.status === 401) throw Error("Sign in again to access the workspace.");
   if (r.status === 503)
@@ -186,7 +191,11 @@ export default function Page() {
     // The server can finish while the connection is down. Read the saved run
     // periodically so a missed final event never strands the operator.
     const timer = setInterval(() => {
-      if (s.readyState === EventSource.OPEN) return;
+      if (
+        s.readyState === EventSource.OPEN &&
+        Date.now() - (run?.started ?? 0) < 185000
+      )
+        return;
       void refresh();
     }, 5000);
     return () => {
@@ -194,7 +203,7 @@ export default function Page() {
       clearInterval(timer);
       s.close();
     };
-  }, [active, rid, pid]);
+  }, [active, rid, pid, run?.started]);
   async function act(fn: () => Promise<void>) {
     if (busy) return;
     lock(true);
@@ -393,7 +402,7 @@ export default function Page() {
   );
   return (
     <div className={"shell " + (menu ? "expanded" : "")}>
-      <aside>
+      <aside id="workspace-nav" aria-label="Workspace navigation">
         <div className="brand">
           <svg width="33" height="33" viewBox="0 0 36 36" fill="none">
             <path d="M17 1 34 32H24L12 10Z" fill="#47bc9b" />
@@ -406,6 +415,8 @@ export default function Page() {
         {nav.map(([label, Icon], i) => (
           <button
             key={label}
+            disabled={!w}
+            aria-current={tab === i ? "page" : undefined}
             className={"nav " + (tab === i ? "on" : "")}
             onClick={() => {
               go(i);
@@ -471,6 +482,8 @@ export default function Page() {
         <header>
           <button
             aria-label="Navigation"
+            aria-controls="workspace-nav"
+            aria-expanded={menu}
             className="mobile"
             onClick={() => toggle(!menu)}
           >
@@ -498,13 +511,13 @@ export default function Page() {
           {notice && (
             <div role="status" className="notice">
               {notice}
-              <button onClick={() => notify("")}>
+              <button aria-label="Dismiss message" onClick={() => notify("")}>
                 <X />
               </button>
             </div>
           )}
           {!ready ? (
-            <p>Loading workspace…</p>
+            <p role="status">Loading workspace…</p>
           ) : !w ? (
             <section className="empty">
               <Layers />
@@ -534,7 +547,10 @@ export default function Page() {
                   </p>
                 </div>
                 <div className="actions">
-                  <Button onClick={() => show("Export")}>
+                  <Button
+                    disabled={!w.summary && !w.items.length}
+                    onClick={() => show("Export")}
+                  >
                     <Download />
                     Export
                     <ChevronDown />
@@ -588,6 +604,16 @@ export default function Page() {
                   New since review · {w.summary.added.join(", ")}
                 </div>
               ) : null}
+              {run?.status === "failed" && (
+                <div role="alert" className="warning">
+                  {w.events.findLast((e) => e.title === "Investigation failed")
+                    ?.detail ||
+                    "The investigation stopped before saving a report."}{" "}
+                  {run.mode === "Live"
+                    ? "Check Integrations and reconcile reservations before a new run."
+                    : "Review the investigation timeline before resuming."}
+                </div>
+              )}
               {w.summary?.missing.map((m) => (
                 <div key={m} className="warning">
                   {m}
@@ -712,22 +738,26 @@ export default function Page() {
                       <h2>
                         Requirements <em>{findings.length}</em>
                       </h2>
-                      <div className="switch">
-                        <button
-                          className={!graph ? "active" : ""}
-                          onClick={() => view(false)}
-                        >
-                          <Table2 />
-                          Table
-                        </button>
-                        <button
-                          className={graph ? "active" : ""}
-                          onClick={() => view(true)}
-                        >
-                          <Network />
-                          Impact graph
-                        </button>
-                      </div>
+                      {!!findings.length && (
+                        <div className="switch">
+                          <button
+                            aria-pressed={!graph}
+                            className={!graph ? "active" : ""}
+                            onClick={() => view(false)}
+                          >
+                            <Table2 />
+                            Table
+                          </button>
+                          <button
+                            aria-pressed={graph}
+                            className={graph ? "active" : ""}
+                            onClick={() => view(true)}
+                          >
+                            <Network />
+                            Impact graph
+                          </button>
+                        </div>
+                      )}
                     </div>
                     {!findings.length ? (
                       <div className="empty">
@@ -738,11 +768,14 @@ export default function Page() {
                             : "No findings yet"}
                         </h2>
                         <p>
-                          Attach tender documents and run an investigation, or
-                          open the historical demo.
+                          {active
+                            ? "Follow the latest step in Investigation."
+                            : w.demo
+                              ? "Run the historical packet to compare the company draft with both amendments."
+                              : "Attach a matching PDF and run an investigation."}
                         </p>
-                        <Button onClick={() => go(active ? 1 : 3)}>
-                          {active ? "View timeline" : "Documents"}
+                        <Button onClick={() => go(active || w.demo ? 1 : 3)}>
+                          {active || w.demo ? "View timeline" : "Documents"}
                         </Button>
                       </div>
                     ) : graph ? (
@@ -879,6 +912,14 @@ export default function Page() {
                         ? "Live requests are recorded as they happen."
                         : "Offline analysis · no external services called"}
                     </p>
+                    {active && (
+                      <div role="status" className="stage">
+                        <progress aria-label="Investigation in progress" />
+                        <strong>
+                          {w.events.at(-1)?.title || "Preparing investigation"}
+                        </strong>
+                      </div>
+                    )}
                     <details className="provider-list">
                       <summary>Published Produck catalog</summary>
                       <p>
