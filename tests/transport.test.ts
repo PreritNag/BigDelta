@@ -87,6 +87,88 @@ it("mock only: negotiates MCP, checks schemas and session, reads SSE and closes"
   expect(() => normalize({ success: false })).toThrow();
   await expect(bounded(new Response('{"too":"long"}'), 3)).rejects.toThrow();
 });
+it("accepts live Produck MCP schemas, helper calls, and colon/slash route IDs without loosening guards", async () => {
+  const { program } = await import("../src/integrations/produck/program");
+  const { ProduckClient } = await import("../src/integrations/produck/client");
+  const callCode =
+    'async () => await produck.call({"route_id":"exa:post:/search","body":{"query":"MEA","numResults":3}})';
+  const searchCode =
+    'async () => await produck.search("web search",{"provider":"exa","limit":3})';
+  vi.stubEnv(
+    "PRODUCK_REVIEWED_CODE_SHA256",
+    [digest(callCode), digest(searchCode)].join(","),
+  );
+  expect(program({ code: callCode })).toBe(callCode);
+  expect(program({ code: searchCode })).toBe(searchCode);
+  expect(() =>
+    program({ code: 'async () => await produck.call({"x":1}); eval()' }),
+  ).toThrow();
+  expect(() =>
+    program({ code: "async () => await produck.call()" }),
+  ).toThrow();
+  expect(() =>
+    program({ code: 'async () => await produck.call({"a":1},{"b":2})' }),
+  ).toThrow();
+
+  const liveInputSchema = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    type: "object",
+    properties: {
+      code: { type: "string", minLength: 1, maxLength: 32000 },
+    },
+    required: ["code"],
+    additionalProperties: false,
+  };
+  const mcpFetch = vi.fn(async (_url: string, init: RequestInit) => {
+    const { method, id } = JSON.parse(String(init.body));
+    if (!id) return new Response(null, { status: 202 });
+    if (method === "initialize")
+      return Response.json({
+        jsonrpc: "2.0",
+        id,
+        result: { protocolVersion: "2025-11-25", capabilities: { tools: {} } },
+      });
+    if (method === "tools/list")
+      return Response.json({
+        jsonrpc: "2.0",
+        id,
+        result: {
+          tools: [
+            { name: "search", inputSchema: liveInputSchema },
+            { name: "execute", inputSchema: liveInputSchema },
+          ],
+        },
+      });
+    return Response.json({
+      jsonrpc: "2.0",
+      id,
+      result: { structuredContent: { result: { status: 200 } } },
+    });
+  });
+  vi.stubGlobal("fetch", mcpFetch);
+  const client = new Hosted("live-shape");
+  expect(await client.open()).toEqual(["search", "execute"]);
+  expect(await client.invoke("execute", { code: callCode })).toEqual({
+    result: { status: 200 },
+  });
+  await client.close();
+
+  const restFetch = vi.fn(async (url: string) => {
+    expect(url).toBe(
+      "https://agentic.tryproduck.com/api/v1/routes/exa%3Apost%3A%2Fsearch",
+    );
+    return Response.json({ id: "exa:post:/search" });
+  });
+  const restClient = new ProduckClient({
+    apiKey: "fake",
+    fetchImpl: restFetch as unknown as typeof fetch,
+    authorize: async () => {},
+  });
+  expect(await restClient.getRoute("exa:post:/search")).toEqual({
+    id: "exa:post:/search",
+  });
+  expect(() => restClient.getRoute("exa:../secret")).toThrow();
+});
 it("mock only: search and crawl contribute different useful sources", async () => {
   const schema = { properties: { q: { type: "string" } } };
   vi.stubEnv(

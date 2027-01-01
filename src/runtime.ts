@@ -31,7 +31,10 @@ const bindings = z.object({
   argsKey: argsKey.optional(),
   routes: z.array(
     z.object({
-      id: z.string().regex(/^[\w-]+$/),
+      id: z
+        .string()
+        .regex(/^[a-zA-Z0-9_.:/-]{1,200}$/)
+        .refine((id) => !id.includes("..")),
       service: z.enum(candidateNames),
       task: z.enum(["search", "links"]),
       input: z.string().regex(/^\w+$/),

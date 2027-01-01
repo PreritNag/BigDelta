@@ -35,7 +35,7 @@ export class ProduckClient {
   }
 
   getRoute(routeId: string): Promise<unknown> {
-    if (!/^[a-zA-Z0-9_-]+$/.test(routeId))
+    if (!/^[a-zA-Z0-9_.:/-]{1,200}$/.test(routeId) || routeId.includes(".."))
       throw new Error("routeId is required");
     return this.request(
       "GET",
