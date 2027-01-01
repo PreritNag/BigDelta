@@ -4,8 +4,6 @@
 
 Built for **Produck Quackathon 2026–27** (Team *LONELY*), BidDelta is a procurement intelligence workspace that discovers official tender notices, follows corrigenda and attachment links via **Produck MCP**, verifies every PDF by SHA-256, and surfaces evidence-backed changes for human review.
 
-**[Live Vercel Workspace](https://big-delta-gold.vercel.app)** · **[Public Read-Only Demo](https://biddelta-tender-review.goldenpineapple1024.chatgpt.site)** · **[83-Second Demo Video](docs/BidDelta-offline.webm)** · **[Live MCP Evidence](docs/vercel-live-evidence.json)** · **[Passing CI](https://github.com/Sinhaady/BigDelta/actions/runs/53134673580)**
-
 ![BidDelta review dashboard](docs/screenshots/review-1440.png)
 
 ---
